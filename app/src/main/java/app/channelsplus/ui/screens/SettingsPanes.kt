@@ -189,7 +189,7 @@ fun CardsPane(display: DisplaySettings, onShowRatings: (Boolean) -> Unit, onCard
             Triple(
                 CardStyle.GoogleTv,
                 "Google TV",
-                "Wide, clean art. The selected title fills the screen behind the rows, with its scores underneath. " +
+                "Wide art with small score icons in the corner. The selected title fills the screen behind the rows. " +
                     "In Projectivy, set Wallpaper to Focused program",
             ),
         )
