@@ -22,9 +22,30 @@ class ProjectivyRowOrderTest {
 
     @Test
     fun movementDecisionsReachTheTargetWithoutMovingTheAnchor() {
-        assertEquals(ProjectivyRowOrder.Move.Up, ProjectivyRowOrder.nextMove(listOf("Shows", "Movies"), "Movies", "Continue Watching"))
+        assertEquals(ProjectivyRowOrder.Move.Down, ProjectivyRowOrder.nextMove(listOf("Movies", "Continue Watching"), "Movies", "Continue Watching"))
         assertEquals(ProjectivyRowOrder.Move.Down, ProjectivyRowOrder.nextMove(listOf("Movies", "Shows", "Continue Watching"), "Movies", "Continue Watching"))
         assertNull(ProjectivyRowOrder.nextMove(listOf("Continue Watching", "Movies", "Shows"), "Movies", "Continue Watching"))
         assertTrue(ProjectivyRowOrder.isDirectlyBelow(listOf("Continue Watching", "Movies"), "Movies", "Continue Watching"))
+    }
+
+    @Test
+    fun invisibleAnchorStopsWithoutMovingTheRow() {
+        assertEquals(
+            ProjectivyRowOrder.Move.AnchorNotVisible,
+            ProjectivyRowOrder.nextMove(listOf("Search", "Popular Movies"), "Search", ProjectivyRowOrder.CONTINUE_WATCHING),
+        )
+    }
+
+    @Test
+    fun continueWatchingIsNotCrossedWhenRowStartsAboveIt() {
+        val order = listOf("Search", ProjectivyRowOrder.CONTINUE_WATCHING, "Popular Movies")
+        assertEquals(ProjectivyRowOrder.Move.Down, ProjectivyRowOrder.nextMove(order, "Search", ProjectivyRowOrder.CONTINUE_WATCHING))
+    }
+
+    @Test
+    fun movingUpTowardContinueWatchingStopsDirectlyBelowIt() {
+        val order = listOf(ProjectivyRowOrder.CONTINUE_WATCHING, "Popular Movies", "Search")
+        assertEquals(ProjectivyRowOrder.Move.Up, ProjectivyRowOrder.nextMove(order, "Search", ProjectivyRowOrder.CONTINUE_WATCHING))
+        assertNull(ProjectivyRowOrder.nextMove(listOf(ProjectivyRowOrder.CONTINUE_WATCHING, "Search", "Popular Movies"), "Search", ProjectivyRowOrder.CONTINUE_WATCHING))
     }
 }

@@ -58,7 +58,7 @@ class ProjectivySetupService : AccessibilityService() {
                 val reason = if (error is SetupStopped) error.message else error.javaClass.simpleName
                 Log.w(TAG, "Home screen setup stopped: $reason")
                 mainHandler.post { removeOverlay() }
-                mainHandler.post { Toast.makeText(this, "Rows were published, but Projectivy could not arrange them. Try Update now again.", Toast.LENGTH_LONG).show() }
+                mainHandler.post { Toast.makeText(this, "Projectivy setup stopped: $reason", Toast.LENGTH_LONG).show() }
             } finally {
                 running.set(false)
             }
@@ -146,15 +146,12 @@ class ProjectivySetupService : AccessibilityService() {
     private fun moveRows(rows: List<String>) {
         goHome()
         enterRail()
-        val hasContinueWatching = runCatching {
-            focusHeader(ProjectivyRowOrder.CONTINUE_WATCHING)
-            true
-        }.getOrDefault(false)
-        ProjectivyRowOrder.placements(rows, hasContinueWatching).forEach { (row, anchor) ->
+        focusHeader(ProjectivyRowOrder.CONTINUE_WATCHING)
+        ProjectivyRowOrder.placements(rows, hasContinueWatching = true).forEach { (row, anchor) ->
             placeRow(row, anchor)
             advance("Arranged $row")
         }
-        rows.firstOrNull()?.let { returnToRows(if (hasContinueWatching) ProjectivyRowOrder.CONTINUE_WATCHING else it) }
+        rows.firstOrNull()?.let { returnToRows(ProjectivyRowOrder.CONTINUE_WATCHING) }
     }
 
     private fun returnToRows(row: String) {
@@ -204,15 +201,29 @@ class ProjectivySetupService : AccessibilityService() {
 
     private fun placeRow(row: String, anchor: String?) {
         focusHeader(row)
-        if (anchor != null && ProjectivyRowOrder.isDirectlyBelow(settledNames(), row, anchor)) return
+        val initial = settledNames()
+        if (anchor != null && anchor !in initial) {
+            Log.w(TAG, "Projectivy row order headers before move: ${initial.joinToString(" | ")}")
+            throw SetupStopped("$row was not moved because anchor $anchor was not visible")
+        }
+        if (anchor != null && ProjectivyRowOrder.isDirectlyBelow(initial, row, anchor)) return
         click(await("the row reorder control") { it.findAccessibilityNodeInfosByViewId(HEADER_REORDER).firstOrNull() })
         try {
             var unchanged = 0
             repeat(MAX_MOVES) {
                 val before = settledNames()
-                val move = ProjectivyRowOrder.nextMove(before, row, anchor) ?: return
+                val move = ProjectivyRowOrder.nextMove(before, row, anchor)
+                Log.i(TAG, "Projectivy row order headers before move: ${before.joinToString(" | ")}; move=$move")
+                when (move) {
+                    null -> return
+                    ProjectivyRowOrder.Move.AnchorNotVisible -> throw SetupStopped("$row was not moved because anchor $anchor was not visible")
+                    ProjectivyRowOrder.Move.RowNotVisible -> throw SetupStopped("$row was not moved because its header was not visible")
+                    else -> Unit
+                }
                 press(if (move == ProjectivyRowOrder.Move.Up) GLOBAL_ACTION_DPAD_UP else GLOBAL_ACTION_DPAD_DOWN)
-                unchanged = if (settledNames() == before) unchanged + 1 else 0
+                val after = settledNames()
+                Log.i(TAG, "Projectivy row order headers after move: ${after.joinToString(" | ")}; move=$move")
+                unchanged = if (after == before) unchanged + 1 else 0
                 if (unchanged >= MAX_UNCHANGED_PRESSES) {
                     if (anchor == null) return
                     throw SetupStopped("$row stopped moving")
