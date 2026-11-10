@@ -1,0 +1,42 @@
+package app.channelsplus.ratings
+
+import java.util.Locale
+
+enum class BadgeIcon { Imdb, Tomato, Splat, Popcorn, SpilledPopcorn }
+
+data class Badge(val icon: BadgeIcon, val value: String)
+
+/** Turns MDBList scores into what a card shows. Only real, positive scores appear; nothing is guessed. */
+object RatingBadges {
+    // Bump when the poster drawing changes, so launchers fetch the new image.
+    private const val STYLE_VERSION = 1
+    // Rotten Tomatoes' own cutoff between fresh and rotten, for critics and audience alike.
+    private const val FRESH_PERCENT = 60.0
+    private val SAFE_NAME = Regex("[a-z]+-\\d+-[0-9a-f]+\\.jpg")
+
+    fun badges(ratings: List<Rating>): List<Badge> = buildList {
+        imdb(ratings)?.let { add(Badge(BadgeIcon.Imdb, String.format(Locale.US, "%.1f", it))) }
+        critics(ratings)?.let { add(Badge(if (it >= FRESH_PERCENT) BadgeIcon.Tomato else BadgeIcon.Splat, "${it.toInt()}%")) }
+        audience(ratings)?.let { add(Badge(if (it >= FRESH_PERCENT) BadgeIcon.Popcorn else BadgeIcon.SpilledPopcorn, "${it.toInt()}%")) }
+    }
+
+    /** The line shown under a card's title, such as "IMDb 8.4 · RT 94% · Aud 96%". Null with no scores. */
+    fun summary(ratings: List<Rating>): String? = buildList {
+        imdb(ratings)?.let { add("IMDb ${String.format(Locale.US, "%.1f", it)}") }
+        critics(ratings)?.let { add("RT ${it.toInt()}%") }
+        audience(ratings)?.let { add("Aud ${it.toInt()}%") }
+    }.takeIf { it.isNotEmpty() }?.joinToString(" · ")
+
+    /** Changes with the art and the scores, because launchers cache images by address. */
+    fun posterFileName(mediaPath: String, tmdbId: Long, artUrl: String, ratings: List<Rating>): String =
+        "$mediaPath-$tmdbId-${Integer.toHexString("$artUrl|${summary(ratings)}|$STYLE_VERSION".hashCode())}.jpg"
+
+    fun isSafeFileName(name: String): Boolean = SAFE_NAME.matches(name)
+
+    private fun imdb(ratings: List<Rating>) = positive(ratings, "imdb", 10.0)
+    private fun critics(ratings: List<Rating>) = positive(ratings, "tomatoes", 100.0)
+    private fun audience(ratings: List<Rating>) = positive(ratings, "popcorn", 100.0)
+
+    private fun positive(ratings: List<Rating>, source: String, max: Double): Double? =
+        ratings.firstOrNull { it.source == source }?.value?.takeIf { it > 0.0 && it <= max }
+}
