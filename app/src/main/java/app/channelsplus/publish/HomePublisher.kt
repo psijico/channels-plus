@@ -83,6 +83,7 @@ class HomePublisher(
             runCatching { onRowFinished(row.title, success) }
         }
         ratings.finish(failed)
+        PosterArtRefresh.refresh(context.contentResolver, "${context.packageName}.posters", System.nanoTime().toString())
         val allFailed = publishable.isNotEmpty() && failed == publishable.size
         status.set(
             PublishStatus(

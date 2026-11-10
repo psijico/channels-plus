@@ -233,6 +233,10 @@ class ProjectivySetupService : AccessibilityService() {
                         press(GLOBAL_ACTION_DPAD_DOWN)
                         val after = settledNames()
                         Log.i(TAG, "Projectivy row order headers after safety move: ${after.joinToString(" | ")}; move=DownAndStop")
+                        if (anchor != null && ProjectivyRowOrder.isDirectlyBelow(after, row, anchor)) {
+                            Log.i(TAG, "Projectivy row placed after safety move: $row directly below $anchor")
+                            return
+                        }
                         throw RowPlacementStopped(row, "row appeared above Continue Watching; moved down once and stopped")
                     }
                     else -> Unit

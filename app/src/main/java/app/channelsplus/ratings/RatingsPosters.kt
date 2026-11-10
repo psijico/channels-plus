@@ -5,8 +5,10 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.RadialGradient
+import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
 import android.net.Uri
@@ -52,7 +54,6 @@ class RatingsPosters private constructor(
         }
     }
 
-    fun summary(media: MediaType, tmdbId: Long): String? = RatingBadges.summary(cache.ratings(media, tmdbId))
 
     /** Returns a content URI for an image with scores, or null to keep the remote TMDB image. */
     fun posterUri(media: MediaType, tmdbId: Long, artUrl: String, layout: RatingsLayout): Uri? {
@@ -153,43 +154,74 @@ class RatingsPosters private constructor(
     }
 
     /**
-     * Icons and scores in the top-left corner over shading that fades into the photo. That corner stays
-     * visible when the launcher fills the screen with this image: its cards and title cover the bottom,
-     * and its clock sits top-right.
+     * Icons and scores in a frosted pill in the top-left corner, over a soft scrim that fades into the
+     * photo. That corner stays visible when the launcher fills the screen with this image: its cards
+     * and title cover the bottom, and its clock sits top-right.
      */
     private fun drawCornerBadges(backdrop: Bitmap, badges: List<Badge>) {
         val width = backdrop.width.toFloat()
-        val margin = width * 0.04f
+        val height = backdrop.height.toFloat()
+        val margin = width * 0.035f
         val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.WHITE
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-            textSize = width * 0.032f
-            setShadowLayer(textSize * 0.25f, 0f, textSize * 0.05f, Color.argb(170, 0, 0, 0))
+            textSize = width * 0.025f
+            letterSpacing = 0.02f
         }
-        fun iconSize() = text.textSize * 1.1f
-        fun valueOffset(badge: Badge) = RatingIcons.width(badge.icon, iconSize()) + text.textSize * 0.3f
-        fun gap() = text.textSize * 1.1f
+        fun iconSize() = text.textSize * 1.05f
+        fun valueOffset(badge: Badge) = RatingIcons.width(badge.icon, iconSize()) + text.textSize * 0.35f
+        fun gap() = text.textSize * 1.5f
         fun rowWidth() = badges.sumOf { (valueOffset(it) + text.measureText(it.value)).toDouble() }.toFloat() + gap() * (badges.size - 1)
 
-        val availableWidth = width * 0.5f
+        val availableWidth = width * 0.42f
         if (rowWidth() > availableWidth) text.textSize *= availableWidth / rowWidth()
+        text.setShadowLayer(text.textSize * 0.15f, 0f, text.textSize * 0.04f, Color.argb(120, 0, 0, 0))
 
         val canvas = Canvas(backdrop)
-        val radius = width * 0.6f
-        val shade = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        // A gentle scrim across the top and a deeper one in the corner, so the pill sits on calm ground.
+        canvas.drawRect(0f, 0f, width, height * 0.34f, Paint().apply {
+            shader = LinearGradient(0f, 0f, 0f, height * 0.34f, Color.argb(95, 0, 0, 0), Color.TRANSPARENT, Shader.TileMode.CLAMP)
+        })
+        val glow = width * 0.45f
+        canvas.drawRect(0f, 0f, glow, glow, Paint(Paint.ANTI_ALIAS_FLAG).apply {
             shader = RadialGradient(
-                0f, 0f, radius,
-                intArrayOf(Color.argb(165, 0, 0, 0), Color.argb(90, 0, 0, 0), Color.TRANSPARENT),
-                floatArrayOf(0f, 0.45f, 1f),
+                0f, 0f, glow,
+                intArrayOf(Color.argb(110, 0, 0, 0), Color.argb(45, 0, 0, 0), Color.TRANSPARENT),
+                floatArrayOf(0f, 0.5f, 1f),
                 Shader.TileMode.CLAMP,
             )
-        }
-        canvas.drawRect(0f, 0f, radius, radius, shade)
+        })
 
-        val centerY = margin + iconSize() / 2f
+        val padX = text.textSize * 0.8f
+        val padY = text.textSize * 0.5f
+        val pill = RectF(margin, margin, margin + rowWidth() + padX * 2, margin + iconSize() + padY * 2)
+        val corner = pill.height() / 2f
+        // Frosted glass: a translucent fill with a soft drop shadow, a sheen on the top half and a hairline edge.
+        canvas.drawRoundRect(pill, corner, corner, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(115, 18, 18, 24)
+            setShadowLayer(pill.height() * 0.4f, 0f, pill.height() * 0.08f, Color.argb(80, 0, 0, 0))
+        })
+        canvas.drawRoundRect(pill, corner, corner, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = LinearGradient(0f, pill.top, 0f, pill.centerY(), Color.argb(34, 255, 255, 255), Color.TRANSPARENT, Shader.TileMode.CLAMP)
+        })
+        canvas.drawRoundRect(pill, corner, corner, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = maxOf(1f, pill.height() * 0.025f)
+            color = Color.argb(60, 255, 255, 255)
+        })
+
+        val divider = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(70, 255, 255, 255)
+            strokeWidth = maxOf(1f, text.textSize * 0.06f)
+        }
+        val centerY = pill.centerY()
         val baseline = centerY - (text.descent() + text.ascent()) / 2f
-        var x = margin
-        badges.forEach { badge ->
+        var x = pill.left + padX
+        badges.forEachIndexed { index, badge ->
+            if (index > 0) {
+                val lineX = x - gap() / 2f
+                canvas.drawLine(lineX, centerY - iconSize() * 0.35f, lineX, centerY + iconSize() * 0.35f, divider)
+            }
             RatingIcons.draw(canvas, badge.icon, x, centerY - iconSize() / 2f, iconSize())
             canvas.drawText(badge.value, x + valueOffset(badge), baseline, text)
             x += valueOffset(badge) + text.measureText(badge.value) + gap()
