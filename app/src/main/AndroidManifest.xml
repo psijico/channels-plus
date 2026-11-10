@@ -31,6 +31,13 @@
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- Opened by cards on the home screen, so launchers must be able to start it. -->
+        <activity
+            android:name=".publish.OpenInStremioActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:noHistory="true"
+            android:theme="@style/Theme.ChannelsPlus.Invisible" />
     </application>
 
 </manifest>

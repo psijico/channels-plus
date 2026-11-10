@@ -14,6 +14,9 @@ import app.channelsplus.data.CredentialStore
 import app.channelsplus.data.DisplaySettings
 import app.channelsplus.data.ServiceLogos
 import app.channelsplus.data.SettingsRepository
+import app.channelsplus.publish.PublishScheduler
+import app.channelsplus.publish.PublishStatus
+import app.channelsplus.publish.PublishStatusStore
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
@@ -28,9 +31,14 @@ class MainViewModel(
     private val settings: SettingsRepository,
     private val credentials: CredentialStore,
     serviceLogos: ServiceLogos,
+    publishStatusStore: PublishStatusStore,
+    private val requestPublish: () -> Unit,
 ) : ViewModel() {
 
     val logos: StateFlow<Map<String, File>> = serviceLogos.files
+    val publishStatus: StateFlow<PublishStatus> = publishStatusStore.status
+
+    fun publishNow() = requestPublish()
 
     init {
         // Logos need the viewer's TMDB key, so fetch them whenever one is saved.
@@ -71,7 +79,9 @@ class MainViewModel(
         val Factory = viewModelFactory {
             initializer {
                 val app = this[APPLICATION_KEY] as ChannelsPlusApp
-                MainViewModel(app.settings, app.credentials, app.serviceLogos)
+                MainViewModel(app.settings, app.credentials, app.serviceLogos, app.publishStatus) {
+                    PublishScheduler.publishSoon(app)
+                }
             }
         }
     }

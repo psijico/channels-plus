@@ -31,6 +31,16 @@ sealed interface RowSource {
     data object Sports : RowSource
 }
 
+/** Movies or shows, for the rows that list titles; null for Search and Sports. */
+val RowSource.mediaType: MediaType?
+    get() = when (this) {
+        is RowSource.TmdbList -> media
+        is RowSource.Trending -> media
+        is RowSource.Service -> media
+        is RowSource.Genre -> media
+        RowSource.Search, RowSource.Sports -> null
+    }
+
 enum class RowGroup(val title: String) {
     MoviesAndTv("Movies and TV"),
     Services("Streaming services"),

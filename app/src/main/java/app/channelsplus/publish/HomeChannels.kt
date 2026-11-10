@@ -1,0 +1,126 @@
+package app.channelsplus.publish
+
+import android.content.Context
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
+import android.util.Log
+import androidx.tvprovider.media.tv.PreviewChannel
+import androidx.tvprovider.media.tv.PreviewChannelHelper
+import androidx.tvprovider.media.tv.PreviewProgram
+import androidx.tvprovider.media.tv.TvContractCompat
+import androidx.tvprovider.media.tv.TvContractCompat.PreviewProgramColumns
+import app.channelsplus.MainActivity
+import app.channelsplus.R
+import app.channelsplus.catalog.MediaType
+import app.channelsplus.catalog.RowDefinition
+import app.channelsplus.data.CardStyle
+import app.channelsplus.tmdb.TmdbTitle
+
+/**
+ * The app's channels in the Android TV provider, one per row. Launchers such as Projectivy and
+ * Google TV read these; the app only ever touches channels and programs it created.
+ */
+class HomeChannels(context: Context) {
+    private val context = context.applicationContext
+    private val helper = PreviewChannelHelper(this.context)
+    private val channelIds = this.context.getSharedPreferences("home_channels", Context.MODE_PRIVATE)
+
+    /**
+     * Makes a row's cards match [titles], creating its channel first if needed. Cards are updated in
+     * place and only then are leftovers removed: a launcher that sees a row go empty, even briefly,
+     * may drop it and add it back at the bottom. Returns the number of cards.
+     */
+    fun publish(row: RowDefinition, titles: List<TmdbTitle>, style: CardStyle): Int {
+        val channelId = channelFor(row)
+        val resolver = context.contentResolver
+        val existing = existingPrograms(channelId)
+
+        val programs = titles.mapIndexedNotNull { index, title ->
+            val art = CardArt.uri(title, style) ?: return@mapIndexedNotNull null
+            PreviewProgram.Builder()
+                .setChannelId(channelId)
+                .setType(if (title.media == MediaType.Tv) PreviewProgramColumns.TYPE_TV_SERIES else PreviewProgramColumns.TYPE_MOVIE)
+                .setTitle(title.title)
+                .setDescription(title.overview)
+                .apply { title.year?.let(::setReleaseDate) }
+                .setPosterArtUri(Uri.parse(art))
+                .setPosterArtAspectRatio(CardArt.aspectRatio(style))
+                .setIntentUri(Uri.parse(OpenInStremioActivity.intentFor(context, title).toUri(Intent.URI_INTENT_SCHEME)))
+                .setInternalProviderId("${row.id}:${title.id}")
+                // Launchers sort by weight, highest first, so this keeps TMDB's order.
+                .setWeight(titles.size - index)
+                .build()
+        }
+
+        val kept = HashSet<Long>()
+        val fresh = programs.mapNotNull { program ->
+            val id = existing[program.internalProviderId]
+            if (id == null) return@mapNotNull program.toContentValues()
+            resolver.update(TvContractCompat.buildPreviewProgramUri(id), program.toContentValues(), null, null)
+            kept += id
+            null
+        }
+        if (fresh.isNotEmpty()) resolver.bulkInsert(TvContractCompat.PreviewPrograms.CONTENT_URI, fresh.toTypedArray())
+        for (id in existing.values - kept) resolver.delete(TvContractCompat.buildPreviewProgramUri(id), null, null)
+
+        Log.i(TAG, "Published ${row.id}: cards=${programs.size} new=${fresh.size} removed=${existing.size - kept.size} style=$style")
+        return programs.size
+    }
+
+    /** This app's cards already in [channelId], by the key it gave them. */
+    private fun existingPrograms(channelId: Long): Map<String, Long> {
+        val projection = arrayOf(TvContractCompat.PreviewPrograms._ID, TvContractCompat.PreviewPrograms.COLUMN_INTERNAL_PROVIDER_ID)
+        val found = HashMap<String, Long>()
+        context.contentResolver.query(TvContractCompat.buildPreviewProgramsUriForChannel(channelId), projection, null, null, null)?.use { cursor ->
+            while (cursor.moveToNext()) {
+                val key = cursor.getString(1) ?: continue
+                found[key] = cursor.getLong(0)
+            }
+        }
+        return found
+    }
+
+    /** Deletes the channels of rows the viewer no longer has. */
+    fun removeAllExcept(keepRowIds: Set<String>) {
+        val stale = channelIds.all.keys - keepRowIds
+        for (rowId in stale) {
+            val id = channelIds.getLong(rowId, -1L)
+            if (id != -1L) runCatching { helper.deletePreviewChannel(id) }.onFailure { Log.w(TAG, "Could not delete channel for $rowId") }
+            channelIds.edit().remove(rowId).apply()
+        }
+    }
+
+    private fun channelFor(row: RowDefinition): Long {
+        val channel = PreviewChannel.Builder()
+            .setDisplayName(row.title)
+            .setDescription(row.summary)
+            .setAppLinkIntentUri(Uri.parse(Intent(context, MainActivity::class.java).toUri(Intent.URI_INTENT_SCHEME)))
+            .setInternalProviderId(row.id)
+            .setLogo(logo)
+            .build()
+
+        val saved = channelIds.getLong(row.id, -1L)
+        if (saved != -1L && helper.getPreviewChannel(saved) != null) {
+            helper.updatePreviewChannel(saved, channel)
+            return saved
+        }
+        val created = helper.publishChannel(channel)
+        channelIds.edit().putLong(row.id, created).apply()
+        // Google TV asks the viewer before showing a new channel; other launchers ignore this.
+        runCatching { TvContractCompat.requestChannelBrowsable(context, created) }
+        return created
+    }
+
+    // Handing over a bitmap stops the library looking for a stored logo on a channel that does not exist yet.
+    private val logo: Bitmap by lazy {
+        val full = BitmapFactory.decodeResource(context.resources, R.drawable.ic_launcher_user_foreground)
+        Bitmap.createScaledBitmap(full, LOGO_SIZE, LOGO_SIZE, true)
+    }
+
+    private companion object {
+        const val TAG = "ChannelsPlus"
+        const val LOGO_SIZE = 256
+    }
+}

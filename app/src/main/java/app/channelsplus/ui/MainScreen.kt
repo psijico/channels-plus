@@ -67,6 +67,7 @@ fun MainScreen(viewModel: MainViewModel) {
     val display by viewModel.display.collectAsStateWithLifecycle()
     val savedKeys by viewModel.savedKeys.collectAsStateWithLifecycle()
     val logos by viewModel.logos.collectAsStateWithLifecycle()
+    val publishStatus by viewModel.publishStatus.collectAsStateWithLifecycle()
     var section by rememberSaveable { mutableStateOf(Section.Rows) }
     var openRowId by rememberSaveable { mutableStateOf<String?>(null) }
 
@@ -103,7 +104,7 @@ fun MainScreen(viewModel: MainViewModel) {
                                     onBack = { openRowId = null },
                                 )
                             } else {
-                                RowsPane(rows = currentRows, onOpen = { openRowId = it })
+                                RowsPane(rows = currentRows, status = publishStatus, onRefresh = viewModel::publishNow, onOpen = { openRowId = it })
                             }
                         }
                         Section.Add -> AddRowsPane(pickedIds = currentRows.orEmpty().map { it.id }, onToggle = viewModel::toggleRow)

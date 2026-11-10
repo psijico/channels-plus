@@ -9,13 +9,18 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import app.channelsplus.catalog.RowDefinition
+import app.channelsplus.publish.PublishStatus
+import app.channelsplus.tmdb.TmdbCatalog
 import app.channelsplus.ui.RowBadge
+import java.text.DateFormat
+import java.util.Date
 import app.channelsplus.ui.components.IconBadge
 import app.channelsplus.ui.components.NoticeCard
 import app.channelsplus.ui.components.PreferenceItem
@@ -23,8 +28,20 @@ import app.channelsplus.ui.components.SectionLabel
 import app.channelsplus.ui.components.groupShape
 
 @Composable
-fun RowsPane(rows: List<RowDefinition>?, onOpen: (String) -> Unit) {
+fun RowsPane(rows: List<RowDefinition>?, status: PublishStatus, onRefresh: () -> Unit, onOpen: (String) -> Unit) {
+    val colors = MaterialTheme.colorScheme
     Pane(title = "Your rows", subtitle = "They appear on the home screen in this order, below Continue Watching.") {
+        item {
+            val (title, summary) = statusText(status, rows.orEmpty())
+            PreferenceItem(
+                title = title,
+                summary = summary,
+                shape = groupShape(0, 1),
+                leading = { IconBadge(Icons.Rounded.Refresh, colors.tertiary) },
+                onClick = onRefresh,
+            )
+        }
+        item { Spacer(Modifier.height(20.dp)) }
         when {
             rows == null -> Unit
             rows.isEmpty() -> item { NoticeCard("No rows yet", "Open Add rows to choose movies, shows and services.") }
@@ -39,6 +56,22 @@ fun RowsPane(rows: List<RowDefinition>?, onOpen: (String) -> Unit) {
                     modifier = Modifier.animateItem(),
                 )
             }
+        }
+    }
+}
+
+private fun statusText(status: PublishStatus, rows: List<RowDefinition>): Pair<String, String> {
+    val waiting = rows.count { TmdbCatalog.request(it.source, 1) == null }
+    val later = if (waiting > 0) " Search and Sports rows arrive in a later 2.0 build." else ""
+    return when (status.state) {
+        PublishStatus.State.NotYet -> "Not on the home screen yet" to "Select to publish now.$later"
+        PublishStatus.State.NeedsKey -> "Add your TMDB key" to "Rows go on the home screen once a TMDB key is saved under API keys."
+        PublishStatus.State.Publishing -> "Updating the home screen…" to "This takes a few seconds per row."
+        PublishStatus.State.Failed -> "Could not update the home screen" to "It tries again when the TV is online. Select to try now."
+        PublishStatus.State.Done -> {
+            val time = DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(status.finishedAt))
+            val failed = if (status.failedRows > 0) " ${status.failedRows} could not load." else ""
+            "On your home screen" to "Updated at $time. Select to update now.$failed$later"
         }
     }
 }
