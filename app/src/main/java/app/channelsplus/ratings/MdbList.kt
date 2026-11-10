@@ -18,7 +18,7 @@ import java.net.URLEncoder
 data class Rating(val source: String, val value: Double)
 
 sealed interface MdbListResult {
-    data class Success(val ratings: Map<Long, List<Rating>>, val remainingQuota: Long?) : MdbListResult
+    data class Success(val ratings: Map<Long, List<Rating>>) : MdbListResult
     /** 4xx: a bad key or a spent quota, so this pass should stop asking. */
     data class Refused(val status: Int) : MdbListResult
     /** Network trouble or a 5xx: worth trying the next batch. */
@@ -35,7 +35,7 @@ class MdbListClient(
 ) {
     fun fetch(media: MediaType, tmdbIds: List<Long>): MdbListResult {
         val ids = tmdbIds.distinct().filter { it > 0 }
-        if (ids.isEmpty()) return MdbListResult.Success(emptyMap(), null)
+        if (ids.isEmpty()) return MdbListResult.Success(emptyMap())
         require(ids.size <= MAX_BATCH) { "MDBList takes at most $MAX_BATCH IDs per batch" }
         val apiKey = key()?.trim()?.takeIf { it.isNotEmpty() } ?: return MdbListResult.Refused(401)
         return try {
@@ -43,7 +43,7 @@ class MdbListClient(
             val body = JsonObject(mapOf("ids" to JsonArray(ids.map(::JsonPrimitive)))).toString()
             val (status, response) = transport("/tmdb/$type/", apiKey, body)
             when (status) {
-                in 200..299 -> MdbListResult.Success(MdbListParser.parse(response, type, ids.toSet()), remainingQuota = null)
+                in 200..299 -> MdbListResult.Success(MdbListParser.parse(response, type, ids.toSet()))
                 in 400..499 -> MdbListResult.Refused(status)
                 else -> MdbListResult.Unavailable("HTTP $status")
             }

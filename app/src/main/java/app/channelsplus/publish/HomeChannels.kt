@@ -16,6 +16,7 @@ import app.channelsplus.R
 import app.channelsplus.catalog.MediaType
 import app.channelsplus.catalog.RowDefinition
 import app.channelsplus.data.CardStyle
+import app.channelsplus.ratings.RatingsPosters
 import app.channelsplus.tmdb.TmdbTitle
 
 /**
@@ -32,20 +33,29 @@ class HomeChannels(context: Context) {
      * place and only then are leftovers removed: a launcher that sees a row go empty, even briefly,
      * may drop it and add it back at the bottom. Returns the number of cards.
      */
-    fun publish(row: RowDefinition, titles: List<TmdbTitle>, style: CardStyle): Int {
+    fun publish(
+        row: RowDefinition,
+        titles: List<TmdbTitle>,
+        style: CardStyle,
+        ratings: RatingsPosters,
+        showRatings: Boolean,
+    ): Int {
         val channelId = channelFor(row)
         val resolver = context.contentResolver
         val existing = existingPrograms(channelId)
 
         val programs = titles.mapIndexedNotNull { index, title ->
             val art = CardArt.uri(title, style) ?: return@mapIndexedNotNull null
+            val summary = if (showRatings) ratings.summary(title.media, title.id) else null
+            val description = listOfNotNull(summary, title.overview.takeIf { it.isNotBlank() }).joinToString("\n")
+            val ratedArt = if (style == CardStyle.GoogleTv) null else ratings.posterUri(title.media, title.id, art)
             PreviewProgram.Builder()
                 .setChannelId(channelId)
                 .setType(if (title.media == MediaType.Tv) PreviewProgramColumns.TYPE_TV_SERIES else PreviewProgramColumns.TYPE_MOVIE)
                 .setTitle(title.title)
-                .setDescription(title.overview)
+                .setDescription(description)
                 .apply { title.year?.let(::setReleaseDate) }
-                .setPosterArtUri(Uri.parse(art))
+                .setPosterArtUri(ratedArt ?: Uri.parse(art))
                 .setPosterArtAspectRatio(CardArt.aspectRatio(style))
                 .setIntentUri(Uri.parse(OpenInStremioActivity.intentFor(context, title).toUri(Intent.URI_INTENT_SCHEME)))
                 .setInternalProviderId("${row.id}:${title.id}")

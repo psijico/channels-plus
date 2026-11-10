@@ -42,7 +42,7 @@ class ChannelsPlusApp : Application() {
         tmdb = TmdbClient { credentials.get(Credential.Tmdb) }
         serviceLogos = ServiceLogos(this, tmdb)
         publishStatus = PublishStatusStore(this)
-        publisher = HomePublisher(settings, credentials, tmdb, HomeChannels(this), publishStatus)
+        publisher = HomePublisher(this, settings, credentials, tmdb, HomeChannels(this), publishStatus)
 
         PublishScheduler.keepFresh(this)
         // Republish whenever the rows, the card style or the TMDB key change. The first value is
