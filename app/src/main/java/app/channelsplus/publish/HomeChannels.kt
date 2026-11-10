@@ -16,6 +16,7 @@ import app.channelsplus.R
 import app.channelsplus.catalog.MediaType
 import app.channelsplus.catalog.RowDefinition
 import app.channelsplus.data.CardStyle
+import app.channelsplus.ratings.RatingBadges
 import app.channelsplus.ratings.RatingsPosters
 import app.channelsplus.search.SearchActivity
 import app.channelsplus.sports.SportsCatalogClient
@@ -115,7 +116,7 @@ class HomeChannels(context: Context) {
             val art = CardArt.uri(title, style) ?: return@mapIndexedNotNull null
             val summary = if (showRatings) ratings.summary(title.media, title.id) else null
             val description = listOfNotNull(summary, title.overview.takeIf { it.isNotBlank() }).joinToString("\n")
-            val ratedArt = if (style == CardStyle.GoogleTv) null else ratings.posterUri(title.media, title.id, art)
+            val ratedArt = RatingBadges.layoutFor(style, showRatings)?.let { ratings.posterUri(title.media, title.id, art, it) }
             PreviewProgram.Builder()
                 .setChannelId(channelId)
                 .setType(if (title.media == MediaType.Tv) PreviewProgramColumns.TYPE_TV_SERIES else PreviewProgramColumns.TYPE_MOVIE)

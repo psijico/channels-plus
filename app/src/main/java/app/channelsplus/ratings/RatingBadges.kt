@@ -1,10 +1,14 @@
 package app.channelsplus.ratings
 
+import app.channelsplus.data.CardStyle
 import java.util.Locale
 
 enum class BadgeIcon { Imdb, Tomato, Splat, Popcorn, SpilledPopcorn }
 
 data class Badge(val icon: BadgeIcon, val value: String)
+
+/** Bar: a band across the bottom of a poster. Corner: icons over soft shading, for full-screen backdrops. */
+enum class RatingsLayout { Bar, Corner }
 
 /** Turns MDBList scores into what a card shows. Only real, positive scores appear; nothing is guessed. */
 object RatingBadges {
@@ -27,9 +31,17 @@ object RatingBadges {
         audience(ratings)?.let { add("Aud ${it.toInt()}%") }
     }.takeIf { it.isNotEmpty() }?.joinToString(" · ")
 
-    /** Changes with the art and the scores, because launchers cache images by address. */
-    fun posterFileName(mediaPath: String, tmdbId: Long, artUrl: String, ratings: List<Rating>): String =
-        "$mediaPath-$tmdbId-${Integer.toHexString("$artUrl|${summary(ratings)}|$STYLE_VERSION".hashCode())}.jpg"
+    /** How a card style shows scores on its art, or null for clean art. */
+    fun layoutFor(style: CardStyle, showRatings: Boolean): RatingsLayout? = when {
+        !showRatings -> null
+        // Google TV art doubles as the launcher's full-screen background, so a band would cut across it.
+        style == CardStyle.GoogleTv -> RatingsLayout.Corner
+        else -> RatingsLayout.Bar
+    }
+
+    /** Changes with the art, the scores and the layout, because launchers cache images by address. */
+    fun posterFileName(mediaPath: String, tmdbId: Long, artUrl: String, ratings: List<Rating>, layout: RatingsLayout): String =
+        "$mediaPath-$tmdbId-${Integer.toHexString("$artUrl|${summary(ratings)}|$layout|$STYLE_VERSION".hashCode())}.jpg"
 
     fun isSafeFileName(name: String): Boolean = SAFE_NAME.matches(name)
 
