@@ -108,8 +108,7 @@ internal class SetupProgressOverlay(
     }
 
     private fun estimatedTime(rows: Int): String {
-        val minutes = ((rows * SECONDS_PER_ROW + 59) / 60).coerceAtLeast(1)
-        return "This usually takes about $minutes ${if (minutes == 1) "minute" else "minutes"}. You do not need to press anything."
+        return SetupProgressEstimate.message(rows)
     }
 
     private fun params(top: Int = 0, bottom: Int = 0) = LinearLayout.LayoutParams(
@@ -122,7 +121,4 @@ internal class SetupProgressOverlay(
 
     private fun dp(value: Int) = (value * service.resources.displayMetrics.density).toInt()
 
-    private companion object {
-        const val SECONDS_PER_ROW = 25
-    }
 }

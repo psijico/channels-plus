@@ -53,6 +53,15 @@ class ProjectivyRowOrderTest {
     }
 
     @Test
+    fun safetyMoveCountsAsPlacedWhenItLeavesRowDirectlyBelowContinueWatching() {
+        val before = listOf("Search", ProjectivyRowOrder.CONTINUE_WATCHING, "Popular Movies")
+        assertEquals(ProjectivyRowOrder.Move.DownAndStop, ProjectivyRowOrder.nextMove(before, "Search", ProjectivyRowOrder.CONTINUE_WATCHING))
+
+        val afterOneDown = listOf(ProjectivyRowOrder.CONTINUE_WATCHING, "Search", "Popular Movies")
+        assertTrue(ProjectivyRowOrder.isDirectlyBelow(afterOneDown, "Search", ProjectivyRowOrder.CONTINUE_WATCHING))
+    }
+
+    @Test
     fun movingUpTowardContinueWatchingStopsDirectlyBelowIt() {
         val order = listOf(ProjectivyRowOrder.CONTINUE_WATCHING, "Popular Movies", "Search")
         assertEquals(ProjectivyRowOrder.Move.Up, ProjectivyRowOrder.nextMove(order, "Search", ProjectivyRowOrder.CONTINUE_WATCHING))
