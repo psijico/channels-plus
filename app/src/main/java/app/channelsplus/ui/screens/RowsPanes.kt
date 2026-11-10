@@ -2,7 +2,6 @@ package app.channelsplus.ui.screens
 
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -12,13 +11,10 @@ import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import app.channelsplus.catalog.Catalog
 import app.channelsplus.catalog.RowDefinition
-import app.channelsplus.catalog.RowGroup
 import app.channelsplus.ui.RowBadge
 import app.channelsplus.ui.components.IconBadge
 import app.channelsplus.ui.components.NoticeCard
@@ -94,29 +90,6 @@ fun RowDetailPane(
                 leading = { IconBadge(Icons.Rounded.Delete, colors.error) },
                 onClick = onRemove,
             )
-        }
-    }
-}
-
-private val addOrder = listOf(RowGroup.Tools, RowGroup.MoviesAndTv, RowGroup.Services, RowGroup.Genres, RowGroup.Sports)
-
-@Composable
-fun AddRowsPane(selectedIds: Set<String>, onToggle: (String) -> Unit) {
-    Pane(title = "Add rows", subtitle = "Turn a row on and it joins the end of Your rows.") {
-        for (group in addOrder) {
-            val groupRows = Catalog.rows.filter { it.group == group }
-            item(key = "label-${group.name}") { SectionLabel(group.title, Modifier.padding(top = 4.dp)) }
-            itemsIndexed(groupRows, key = { _, row -> row.id }) { index, row ->
-                val on = row.id in selectedIds
-                PreferenceItem(
-                    title = row.title,
-                    summary = row.summary,
-                    shape = groupShape(index, groupRows.size),
-                    leading = { RowBadge(row) },
-                    trailing = { Switch(checked = on, onCheckedChange = null) },
-                    onClick = { onToggle(row.id) },
-                )
-            }
         }
     }
 }

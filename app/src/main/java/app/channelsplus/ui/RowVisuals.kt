@@ -15,11 +15,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathFillType
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.channelsplus.catalog.Glyph
 import app.channelsplus.catalog.RowDefinition
@@ -31,29 +33,39 @@ import java.io.File
 val LocalServiceLogos = compositionLocalOf<Map<String, File>> { emptyMap() }
 
 // The tile colors from 1.x, one per kind of row.
-private fun RowGroup.tileColor(): Color = when (this) {
+fun RowGroup.tileColor(): Color = when (this) {
     RowGroup.MoviesAndTv, RowGroup.Tools -> Color(0xFF1F4E79)
     RowGroup.Genres -> Color(0xFF4A2F73)
     RowGroup.Services -> Color(0xFF26343F)
     RowGroup.Sports -> Color(0xFF1F6B45)
 }
 
-private val TileShape = RoundedCornerShape(12.dp)
-
-/** A row's tile: the service logo when there is one, otherwise a white icon on the row's color. */
+/** A small tile for lists: the service logo, or a white icon on the row's color. */
 @Composable
 fun RowBadge(row: RowDefinition, modifier: Modifier = Modifier) {
-    val source = row.source
-    val logo = (source as? RowSource.Service)?.let { LocalServiceLogos.current[it.serviceKey] }
+    val shape = RoundedCornerShape(12.dp)
+    RowArt(row, logoSize = 44.dp, iconSize = 26.dp, logoShape = shape, modifier = modifier.size(44.dp).clip(shape).background(row.group.tileColor()))
+}
+
+/**
+ * The service logo at [logoSize] when one is on the device, otherwise the row's white icon at [iconSize].
+ * Draws no background, so it can sit on a list badge or a large tile.
+ */
+@Composable
+fun RowArt(
+    row: RowDefinition,
+    logoSize: Dp,
+    iconSize: Dp,
+    logoShape: Shape,
+    modifier: Modifier = Modifier,
+) {
+    val logo = (row.source as? RowSource.Service)?.let { LocalServiceLogos.current[it.serviceKey] }
     val bitmap = remember(logo) { logo?.let { BitmapFactory.decodeFile(it.path)?.asImageBitmap() } }
-    if (bitmap != null) {
-        Image(bitmap, contentDescription = null, contentScale = ContentScale.Crop, modifier = modifier.size(44.dp).clip(TileShape))
-    } else {
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = modifier.size(44.dp).clip(TileShape).background(row.group.tileColor()),
-        ) {
-            Icon(row.glyph.vector, contentDescription = null, tint = Color.White, modifier = Modifier.size(26.dp))
+    Box(contentAlignment = Alignment.Center, modifier = modifier) {
+        if (bitmap != null) {
+            Image(bitmap, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.size(logoSize).clip(logoShape))
+        } else {
+            Icon(row.glyph.vector, contentDescription = null, tint = Color.White, modifier = Modifier.size(iconSize))
         }
     }
 }

@@ -106,7 +106,7 @@ fun MainScreen(viewModel: MainViewModel) {
                                 RowsPane(rows = currentRows, onOpen = { openRowId = it })
                             }
                         }
-                        Section.Add -> AddRowsPane(selectedIds = currentRows.orEmpty().map { it.id }.toSet(), onToggle = viewModel::toggleRow)
+                        Section.Add -> AddRowsPane(pickedIds = currentRows.orEmpty().map { it.id }, onToggle = viewModel::toggleRow)
                         Section.Keys -> KeysPane(saved = savedKeys, onSave = viewModel::saveKey)
                         Section.Cards -> CardsPane(
                             display = display,
