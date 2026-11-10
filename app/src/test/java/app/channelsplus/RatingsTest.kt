@@ -148,6 +148,18 @@ class RatingsTest {
     }
 
     @Test
+    fun launcherTextShadeFollowsHowBrightThePhotoIs() {
+        assertEquals(0, RatingsPosters.textScrimAlpha(FloatArray(144) { 0.2f }))
+        val bright = RatingsPosters.textScrimAlpha(FloatArray(144) { 0.95f })
+        val middling = RatingsPosters.textScrimAlpha(FloatArray(144) { 0.6f })
+        assertTrue(middling in 1 until bright)
+        assertEquals(185, RatingsPosters.textScrimAlpha(FloatArray(144) { 1f }))
+        // A bright patch over a third of the area still counts, though the average is dark.
+        assertTrue(RatingsPosters.textScrimAlpha(FloatArray(144) { if (it % 3 == 0) 0.95f else 0.1f }) > 0)
+        assertEquals(0, RatingsPosters.textScrimAlpha(FloatArray(0)))
+    }
+
+    @Test
     fun posterRenderOutputCannotExceedItsRemainingDirectoryBudget() {
         val output = ByteArrayOutputStream()
         val bounded = BoundedOutputStream(output, 3)

@@ -7,6 +7,7 @@ import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
+import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.RadialGradient
 import android.graphics.RectF
@@ -23,6 +24,7 @@ import java.io.IOException
 import java.io.OutputStream
 import java.net.HttpURLConnection
 import java.net.URL
+import kotlin.math.roundToInt
 
 /** One bounded refresh pass. All network and bitmap work is performed by the publisher's IO thread. */
 class RatingsPosters private constructor(
@@ -171,6 +173,8 @@ class RatingsPosters private constructor(
      */
     private fun drawCornerBadges(backdrop: Bitmap, badges: List<Badge>, logoPath: String?) {
         if (badges.isEmpty()) {
+            val canvas = Canvas(backdrop)
+            shadeUnderLauncherText(backdrop, canvas)
             drawTitleLogo(backdrop, logoPath)
             return
         }
@@ -180,7 +184,8 @@ class RatingsPosters private constructor(
         val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.WHITE
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-            textSize = width * 0.025f
+            // Small: this image is also the launcher's full-screen background, where it is shown much larger.
+            textSize = width * 0.019f
             letterSpacing = 0.02f
         }
         fun iconSize() = text.textSize * 1.05f
@@ -188,16 +193,17 @@ class RatingsPosters private constructor(
         fun gap() = text.textSize * 1.5f
         fun rowWidth() = badges.sumOf { (valueOffset(it) + text.measureText(it.value)).toDouble() }.toFloat() + gap() * (badges.size - 1)
 
-        val availableWidth = width * 0.42f
+        val availableWidth = width * 0.32f
         if (rowWidth() > availableWidth) text.textSize *= availableWidth / rowWidth()
         text.setShadowLayer(text.textSize * 0.15f, 0f, text.textSize * 0.04f, Color.argb(120, 0, 0, 0))
 
         val canvas = Canvas(backdrop)
+        shadeUnderLauncherText(backdrop, canvas)
         // A gentle scrim across the top and a deeper one in the corner, so the pill sits on calm ground.
         canvas.drawRect(0f, 0f, width, height * 0.34f, Paint().apply {
             shader = LinearGradient(0f, 0f, 0f, height * 0.34f, Color.argb(95, 0, 0, 0), Color.TRANSPARENT, Shader.TileMode.CLAMP)
         })
-        val glow = width * 0.45f
+        val glow = width * 0.38f
         canvas.drawRect(0f, 0f, glow, glow, Paint(Paint.ANTI_ALIAS_FLAG).apply {
             shader = RadialGradient(
                 0f, 0f, glow,
@@ -276,6 +282,35 @@ class RatingsPosters private constructor(
         }
     }
 
+    /**
+     * Darkens the lower left, where the launcher writes the focused title and description in white
+     * over this image, by as much as that part of the photo needs. Dark photos are left as they are.
+     */
+    private fun shadeUnderLauncherText(backdrop: Bitmap, canvas: Canvas) {
+        val width = backdrop.width
+        val height = backdrop.height
+        val lumas = FloatArray(TEXT_SAMPLES * TEXT_SAMPLES) { index ->
+            val x = width * TEXT_AREA_WIDTH * (index % TEXT_SAMPLES + 0.5f) / TEXT_SAMPLES
+            val y = height * (TEXT_AREA_TOP + (1f - TEXT_AREA_TOP) * (index / TEXT_SAMPLES + 0.5f) / TEXT_SAMPLES)
+            val pixel = backdrop.getPixel(x.toInt(), y.toInt())
+            (0.2126f * Color.red(pixel) + 0.7152f * Color.green(pixel) + 0.0722f * Color.blue(pixel)) / 255f
+        }
+        val alpha = textScrimAlpha(lumas)
+        if (alpha == 0) return
+        val bottom = height.toFloat()
+        canvas.drawRect(0f, 0f, width.toFloat(), bottom, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = RadialGradient(
+                0f, bottom, width * 0.75f,
+                intArrayOf(Color.argb(alpha, 0, 0, 0), Color.argb(alpha * 6 / 10, 0, 0, 0), Color.TRANSPARENT),
+                floatArrayOf(0f, 0.55f, 1f),
+                Shader.TileMode.CLAMP,
+            ).apply {
+                // Wider than tall, to follow the text block rather than climb up the photo.
+                setLocalMatrix(Matrix().apply { setScale(1f, 0.6f, 0f, bottom) })
+            }
+        })
+    }
+
     private fun expired() = System.currentTimeMillis() >= deadline
 
     private fun noteFailedBatch(reason: String) {
@@ -301,6 +336,13 @@ class RatingsPosters private constructor(
         private const val READ_TIMEOUT_MS = 15_000
         private const val JPEG_QUALITY = 85
         private val LOGO_PATH = Regex("/[A-Za-z0-9_./-]+\\.(?:png|jpe?g|webp)", RegexOption.IGNORE_CASE)
+        private const val TEXT_SAMPLES = 12
+        private const val TEXT_AREA_WIDTH = 0.6f
+        private const val TEXT_AREA_TOP = 0.45f
+        // Brightness (0 to 1) up to which white text already reads, and the shade at full white.
+        private const val CALM_LUMA = 0.35f
+        private const val MIN_TEXT_SCRIM = 60
+        private const val MAX_TEXT_SCRIM = 185
 
         fun create(context: Context, key: () -> String?, enabled: Boolean): RatingsPosters {
             val app = context.applicationContext
@@ -319,6 +361,15 @@ class RatingsPosters private constructor(
         }
 
         fun directory(context: Context): File = File(context.noBackupFilesDir, "posters")
+
+        /** How dark to shade the launcher's text area, judged by its brighter parts so a bright patch is not averaged away. */
+        internal fun textScrimAlpha(lumas: FloatArray): Int {
+            if (lumas.isEmpty()) return 0
+            val bright = lumas.sorted()[lumas.size * 3 / 4]
+            if (bright <= CALM_LUMA) return 0
+            val strength = (bright - CALM_LUMA) / (1f - CALM_LUMA)
+            return (MIN_TEXT_SCRIM + strength * (MAX_TEXT_SCRIM - MIN_TEXT_SCRIM)).roundToInt().coerceIn(0, MAX_TEXT_SCRIM)
+        }
 
         internal fun cleanOrphanedTempFiles(directory: File): Int {
             var deleted = 0
