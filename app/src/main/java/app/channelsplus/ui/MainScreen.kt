@@ -1,0 +1,153 @@
+package app.channelsplus.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AddCircle
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Key
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.ViewAgenda
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.channelsplus.R
+import app.channelsplus.ui.components.GroupGap
+import app.channelsplus.ui.components.IconBadge
+import app.channelsplus.ui.components.PreferenceItem
+import app.channelsplus.ui.components.groupShape
+import app.channelsplus.ui.screens.AboutPane
+import app.channelsplus.ui.screens.AddRowsPane
+import app.channelsplus.ui.screens.CardsPane
+import app.channelsplus.ui.screens.KeysPane
+import app.channelsplus.ui.screens.RowDetailPane
+import app.channelsplus.ui.screens.RowsPane
+
+enum class Section(val title: String, val summary: String, val icon: ImageVector, val tint: Color) {
+    Rows("Your rows", "Order and options for each row", Icons.Rounded.ViewAgenda, Color(0xFFD0BCFF)),
+    Add("Add rows", "Movies, shows, services and genres", Icons.Rounded.AddCircle, Color(0xFFC4E7A3)),
+    Keys("API keys", "TMDB and MDBList", Icons.Rounded.Key, Color(0xFFFFB95A)),
+    Cards("Cards", "Ratings and card shape", Icons.Rounded.Palette, Color(0xFFA8C7FA)),
+    About("About", "Version and credits", Icons.Rounded.Info, Color(0xFFCAC4D0)),
+}
+
+/** Two panes, like Settings on a large screen: sections on the left, the chosen one on the right. */
+@Composable
+fun MainScreen(viewModel: MainViewModel) {
+    val rows by viewModel.rows.collectAsStateWithLifecycle()
+    val display by viewModel.display.collectAsStateWithLifecycle()
+    val savedKeys by viewModel.savedKeys.collectAsStateWithLifecycle()
+    var section by rememberSaveable { mutableStateOf(Section.Rows) }
+    var openRowId by rememberSaveable { mutableStateOf<String?>(null) }
+
+    BackHandler(enabled = openRowId != null) { openRowId = null }
+
+    Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxSize()) {
+        // 48dp x 27dp keeps everything inside a TV's title-safe area.
+        Row(Modifier.fillMaxSize().padding(horizontal = 48.dp, vertical = 27.dp)) {
+            NavigationPane(
+                current = section,
+                onSelect = {
+                    if (it != section) openRowId = null
+                    section = it
+                },
+                modifier = Modifier.width(360.dp).fillMaxHeight(),
+            )
+            Spacer(Modifier.width(36.dp))
+            Box(Modifier.weight(1f).fillMaxHeight()) {
+                val currentRows = rows
+                when (section) {
+                    Section.Rows -> {
+                        val open = openRowId?.let { id -> currentRows?.indexOfFirst { it.id == id } }?.takeIf { it >= 0 }
+                        if (open != null && currentRows != null) {
+                            RowDetailPane(
+                                row = currentRows[open],
+                                position = open,
+                                count = currentRows.size,
+                                onMove = { by -> viewModel.moveRow(currentRows[open].id, by) },
+                                onRemove = {
+                                    viewModel.removeRow(currentRows[open].id)
+                                    openRowId = null
+                                },
+                                onBack = { openRowId = null },
+                            )
+                        } else {
+                            RowsPane(rows = currentRows, onOpen = { openRowId = it })
+                        }
+                    }
+                    Section.Add -> AddRowsPane(selectedIds = currentRows.orEmpty().map { it.id }.toSet(), onToggle = viewModel::toggleRow)
+                    Section.Keys -> KeysPane(saved = savedKeys, onSave = viewModel::saveKey)
+                    Section.Cards -> CardsPane(
+                        display = display,
+                        onShowRatings = viewModel::setShowRatings,
+                        onCardStyle = viewModel::setCardStyle,
+                    )
+                    Section.About -> AboutPane()
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NavigationPane(current: Section, onSelect: (Section) -> Unit, modifier: Modifier = Modifier) {
+    val sections = Section.entries
+    LazyColumn(
+        modifier = modifier,
+        contentPadding = PaddingValues(vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(GroupGap),
+    ) {
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 8.dp, top = 8.dp, bottom = 28.dp)) {
+                Image(
+                    painter = painterResource(R.drawable.ic_launcher_user_foreground),
+                    contentDescription = null,
+                    modifier = Modifier.size(52.dp).clip(RoundedCornerShape(16.dp)),
+                )
+                Spacer(Modifier.width(16.dp))
+                Column {
+                    Text("Channels+", style = MaterialTheme.typography.headlineMedium)
+                    Text("for Stremio", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+        itemsIndexed(sections) { index, entry ->
+            PreferenceItem(
+                title = entry.title,
+                summary = entry.summary,
+                shape = groupShape(index, sections.size),
+                selected = entry == current,
+                leading = { IconBadge(entry.icon, entry.tint) },
+                onFocused = { onSelect(entry) },
+                onClick = { onSelect(entry) },
+            )
+        }
+    }
+}
