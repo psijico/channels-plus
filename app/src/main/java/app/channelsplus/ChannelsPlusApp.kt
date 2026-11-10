@@ -10,6 +10,8 @@ import app.channelsplus.publish.HomePublisher
 import app.channelsplus.publish.PublishScheduler
 import app.channelsplus.publish.PublishStatusStore
 import app.channelsplus.tmdb.TmdbClient
+import app.channelsplus.update.AppUpdater
+import app.channelsplus.update.UpdateScheduler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -32,6 +34,8 @@ class ChannelsPlusApp : Application() {
         private set
     lateinit var publisher: HomePublisher
         private set
+    lateinit var updater: AppUpdater
+        private set
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
@@ -44,7 +48,10 @@ class ChannelsPlusApp : Application() {
         publishStatus = PublishStatusStore(this)
         publisher = HomePublisher(this, settings, credentials, tmdb, HomeChannels(this), publishStatus)
 
+        updater = AppUpdater(this)
+
         PublishScheduler.keepFresh(this)
+        UpdateScheduler.keepUpdated(this)
         // Republish whenever the rows, the card style or the TMDB key change. The first value is
         // what is already published (or about to be, by keepFresh), so it is skipped.
         scope.launch {

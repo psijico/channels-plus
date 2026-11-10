@@ -17,6 +17,7 @@ import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.SportsScore
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.StarRate
+import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Tag
 import androidx.compose.material.icons.rounded.ViewCarousel
 import androidx.compose.material.icons.rounded.Wallpaper
@@ -57,6 +58,10 @@ import app.channelsplus.ui.components.NoticeCard
 import app.channelsplus.ui.components.PreferenceItem
 import app.channelsplus.ui.components.SectionLabel
 import app.channelsplus.ui.components.groupShape
+import app.channelsplus.update.UpdateManifest
+import app.channelsplus.update.UpdateState
+import java.text.DateFormat
+import java.util.Date
 
 private data class KeyInfo(val credential: Credential, val title: String, val purpose: String, val tint: Color)
 
@@ -240,11 +245,12 @@ fun HomeSetupPane(enabled: Boolean, onOpenSettings: () -> Unit) {
 }
 
 @Composable
-fun AboutPane() {
+fun AboutPane(update: UpdateState, onUpdate: () -> Unit) {
     val context = LocalContext.current
     val version = remember {
         runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "?"
     }
+    val (updateTitle, updateSummary) = updateText(update)
     val entries = listOf(
         Triple(Icons.Rounded.Tag, "Version", version),
         Triple(Icons.Rounded.Movie, "Titles and art", "This product uses the TMDB API but is not endorsed or certified by TMDB."),
@@ -254,6 +260,15 @@ fun AboutPane() {
     )
     Pane(title = "About") {
         item { NoticeCard("Channels+ for Stremio", "Adds rows of movies, shows and live sports to your TV's home screen. Pick a card and it opens in Stremio.") }
+        item { Spacer(Modifier.height(20.dp)) }
+        item(key = "updates") {
+            PreferenceItem(
+                title = updateTitle,
+                summary = updateSummary,
+                leading = { IconBadge(Icons.Rounded.SystemUpdate, MaterialTheme.colorScheme.tertiary) },
+                onClick = onUpdate,
+            )
+        }
         item { Spacer(Modifier.height(20.dp)) }
         entries.forEachIndexed { index, (icon, title, body) ->
             item(key = title) {
@@ -266,5 +281,23 @@ fun AboutPane() {
                 )
             }
         }
+    }
+}
+
+private fun updateText(state: UpdateState): Pair<String, String> {
+    fun notes(manifest: UpdateManifest) = manifest.changelog.takeIf { it.isNotBlank() }?.let { "\n$it" }.orEmpty()
+    return when (state) {
+        UpdateState.Idle -> "Check for updates" to "Updates come from the Channels+ update server."
+        UpdateState.Checking -> "Checking for updates…" to "This takes a few seconds."
+        is UpdateState.UpToDate -> {
+            val time = DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(state.checkedAt))
+            "Channels+ is up to date" to "Checked at $time. Select to check again."
+        }
+        is UpdateState.Available -> "Version ${state.manifest.versionName} is available" to "Select to download and install it.${notes(state.manifest)}"
+        is UpdateState.Downloading -> "Downloading version ${state.manifest.versionName}" to "${state.percent}%"
+        is UpdateState.Ready -> "Version ${state.manifest.versionName} is ready" to "Select to install. Channels+ closes while it updates.${notes(state.manifest)}"
+        is UpdateState.Installing -> "Installing version ${state.manifest.versionName}…" to "Android may ask you to confirm."
+        is UpdateState.NeedsPermission -> "Allow Channels+ to install updates" to "Turn on Install unknown apps for Channels+, then select this again."
+        is UpdateState.Failed -> "Update didn't finish" to "${state.message} Select to try again."
     }
 }
