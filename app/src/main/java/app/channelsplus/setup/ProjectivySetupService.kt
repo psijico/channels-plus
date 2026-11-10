@@ -17,6 +17,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 /** The setup flow never runs from accessibility events or background refreshes. */
 class ProjectivySetupService : AccessibilityService() {
     private class SetupStopped(message: String) : Exception(message)
+    private class RowPlacementStopped(val row: String, detail: String) : Exception(detail)
     private data class Header(val name: String, val node: AccessibilityNodeInfo)
 
     private val running = AtomicBoolean(false)
@@ -43,13 +44,20 @@ class ProjectivySetupService : AccessibilityService() {
         Thread {
             try {
                 turnOnRows(rows)
+                val placementFailures = mutableListOf<String>()
                 if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
-                    moveRows(rows)
+                    placementFailures += moveRows(rows)
                 }
                 Log.i(TAG, "Home screen setup finished: rows=${rows.size}")
                 mainHandler.post {
                     overlay?.finished()
-                    if (skippedRows.isNotEmpty()) {
+                    if (placementFailures.isNotEmpty()) {
+                        Toast.makeText(
+                            this,
+                            "Couldn't arrange ${placementFailures.joinToString(", ")}. Try Update now again.",
+                            Toast.LENGTH_LONG,
+                        ).show()
+                    } else if (skippedRows.isNotEmpty()) {
                         Toast.makeText(this, "Could not publish: ${skippedRows.joinToString(", ")}", Toast.LENGTH_LONG).show()
                     }
                     mainHandler.postDelayed(removeOverlayTask, FINISHED_SCREEN_MS)
@@ -58,7 +66,7 @@ class ProjectivySetupService : AccessibilityService() {
                 val reason = if (error is SetupStopped) error.message else error.javaClass.simpleName
                 Log.w(TAG, "Home screen setup stopped: $reason")
                 mainHandler.post { removeOverlay() }
-                mainHandler.post { Toast.makeText(this, "Projectivy setup stopped: $reason", Toast.LENGTH_LONG).show() }
+                mainHandler.post { Toast.makeText(this, "Couldn't arrange your rows. Try Update now again.", Toast.LENGTH_LONG).show() }
             } finally {
                 running.set(false)
             }
@@ -143,20 +151,28 @@ class ProjectivySetupService : AccessibilityService() {
         SystemClock.sleep(HOME_SETTLE_MS)
     }
 
-    private fun moveRows(rows: List<String>) {
+    private fun moveRows(rows: List<String>): List<String> {
         goHome()
         enterRail()
-        focusHeader(ProjectivyRowOrder.CONTINUE_WATCHING)
-        ProjectivyRowOrder.placements(rows, hasContinueWatching = true).forEach { (row, anchor) ->
-            placeRow(row, anchor)
-            advance("Arranged $row")
+        val hasContinueWatching = focusHeader(ProjectivyRowOrder.CONTINUE_WATCHING)
+        val failures = mutableListOf<String>()
+        ProjectivyRowOrder.placements(rows, hasContinueWatching).forEach { (row, anchor) ->
+            try {
+                placeRow(row, anchor)
+                advance("Arranged $row")
+            } catch (stopped: RowPlacementStopped) {
+                Log.w(TAG, "Could not arrange ${stopped.row}: ${stopped.message}")
+                failures += stopped.row
+                advance("Could not arrange ${stopped.row}")
+            }
         }
-        rows.firstOrNull()?.let { returnToRows(ProjectivyRowOrder.CONTINUE_WATCHING) }
+        rows.firstOrNull()?.let { returnToRows(if (hasContinueWatching) ProjectivyRowOrder.CONTINUE_WATCHING else it) }
+        return failures
     }
 
     private fun returnToRows(row: String) {
         try {
-            focusHeader(row)
+            if (!focusHeader(row)) throw SetupStopped("$row was not found")
             press(GLOBAL_ACTION_DPAD_RIGHT)
         } catch (error: SetupStopped) {
             // Row placement has completed; a focus handoff failure does not undo it.
@@ -179,33 +195,29 @@ class ProjectivySetupService : AccessibilityService() {
         throw SetupStopped("Projectivy row headers did not open")
     }
 
-    private fun focusHeader(row: String) {
+    private fun focusHeader(row: String): Boolean {
         var direction = GLOBAL_ACTION_DPAD_DOWN
         var unchanged = 0
         repeat(MAX_NAVIGATION_PRESSES) {
             val before = headers()
             val focused = before.indexOfFirst { it.node.isFocused }
             val target = before.indexOfFirst { it.name == row }
-            if (target >= 0 && target == focused) return
+            if (target >= 0 && target == focused) return true
             if (target >= 0 && focused >= 0) direction = if (target < focused) GLOBAL_ACTION_DPAD_UP else GLOBAL_ACTION_DPAD_DOWN
             press(direction)
             unchanged = if (focusedName() == before.getOrNull(focused)?.name) unchanged + 1 else 0
             if (unchanged >= MAX_UNCHANGED_PRESSES) {
-                if (direction == GLOBAL_ACTION_DPAD_UP) throw SetupStopped("$row was not found")
+                if (direction == GLOBAL_ACTION_DPAD_UP) return false
                 direction = GLOBAL_ACTION_DPAD_UP
                 unchanged = 0
             }
         }
-        throw SetupStopped("$row was not found")
+        return false
     }
 
     private fun placeRow(row: String, anchor: String?) {
-        focusHeader(row)
+        if (!focusHeader(row)) throw SetupStopped("$row was not found")
         val initial = settledNames()
-        if (anchor != null && anchor !in initial) {
-            Log.w(TAG, "Projectivy row order headers before move: ${initial.joinToString(" | ")}")
-            throw SetupStopped("$row was not moved because anchor $anchor was not visible")
-        }
         if (anchor != null && ProjectivyRowOrder.isDirectlyBelow(initial, row, anchor)) return
         click(await("the row reorder control") { it.findAccessibilityNodeInfosByViewId(HEADER_REORDER).firstOrNull() })
         try {
@@ -216,8 +228,13 @@ class ProjectivySetupService : AccessibilityService() {
                 Log.i(TAG, "Projectivy row order headers before move: ${before.joinToString(" | ")}; move=$move")
                 when (move) {
                     null -> return
-                    ProjectivyRowOrder.Move.AnchorNotVisible -> throw SetupStopped("$row was not moved because anchor $anchor was not visible")
                     ProjectivyRowOrder.Move.RowNotVisible -> throw SetupStopped("$row was not moved because its header was not visible")
+                    ProjectivyRowOrder.Move.DownAndStop -> {
+                        press(GLOBAL_ACTION_DPAD_DOWN)
+                        val after = settledNames()
+                        Log.i(TAG, "Projectivy row order headers after safety move: ${after.joinToString(" | ")}; move=DownAndStop")
+                        throw RowPlacementStopped(row, "row appeared above Continue Watching; moved down once and stopped")
+                    }
                     else -> Unit
                 }
                 press(if (move == ProjectivyRowOrder.Move.Up) GLOBAL_ACTION_DPAD_UP else GLOBAL_ACTION_DPAD_DOWN)

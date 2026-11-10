@@ -18,28 +18,38 @@ class ProjectivyRowOrderTest {
     @Test
     fun missingAnchorPlacesFirstPickedRowAtTheTop() {
         assertEquals(listOf("Movies" to null, "Shows" to "Movies"), ProjectivyRowOrder.placements(listOf("Movies", "Shows"), false))
+        assertEquals(ProjectivyRowOrder.Move.Up, ProjectivyRowOrder.nextMove(listOf("Popular", "Movies"), "Movies", null))
+        assertNull(ProjectivyRowOrder.nextMove(listOf("Movies", "Popular"), "Movies", null))
     }
 
     @Test
     fun movementDecisionsReachTheTargetWithoutMovingTheAnchor() {
-        assertEquals(ProjectivyRowOrder.Move.Down, ProjectivyRowOrder.nextMove(listOf("Movies", "Continue Watching"), "Movies", "Continue Watching"))
-        assertEquals(ProjectivyRowOrder.Move.Down, ProjectivyRowOrder.nextMove(listOf("Movies", "Shows", "Continue Watching"), "Movies", "Continue Watching"))
+        assertEquals(ProjectivyRowOrder.Move.DownAndStop, ProjectivyRowOrder.nextMove(listOf("Movies", "Continue Watching"), "Movies", "Continue Watching"))
+        assertEquals(ProjectivyRowOrder.Move.DownAndStop, ProjectivyRowOrder.nextMove(listOf("Movies", "Shows", "Continue Watching"), "Movies", "Continue Watching"))
         assertNull(ProjectivyRowOrder.nextMove(listOf("Continue Watching", "Movies", "Shows"), "Movies", "Continue Watching"))
         assertTrue(ProjectivyRowOrder.isDirectlyBelow(listOf("Continue Watching", "Movies"), "Movies", "Continue Watching"))
     }
 
     @Test
-    fun invisibleAnchorStopsWithoutMovingTheRow() {
+    fun offscreenAnchorMovesUpTowardTheAnchor() {
         assertEquals(
-            ProjectivyRowOrder.Move.AnchorNotVisible,
-            ProjectivyRowOrder.nextMove(listOf("Search", "Popular Movies"), "Search", ProjectivyRowOrder.CONTINUE_WATCHING),
+            ProjectivyRowOrder.Move.Up,
+            ProjectivyRowOrder.nextMove(listOf("Search", "Popular Movies"), "Search", "Trending TV"),
         )
     }
 
     @Test
-    fun continueWatchingIsNotCrossedWhenRowStartsAboveIt() {
+    fun continueWatchingCanBeOffscreenAboveTheRow() {
+        assertEquals(
+            ProjectivyRowOrder.Move.Up,
+            ProjectivyRowOrder.nextMove(listOf("Search", "Popular Movies", "Trending TV"), "Search", ProjectivyRowOrder.CONTINUE_WATCHING),
+        )
+    }
+
+    @Test
+    fun rowSeenAboveContinueWatchingMovesDownOnceThenStops() {
         val order = listOf("Search", ProjectivyRowOrder.CONTINUE_WATCHING, "Popular Movies")
-        assertEquals(ProjectivyRowOrder.Move.Down, ProjectivyRowOrder.nextMove(order, "Search", ProjectivyRowOrder.CONTINUE_WATCHING))
+        assertEquals(ProjectivyRowOrder.Move.DownAndStop, ProjectivyRowOrder.nextMove(order, "Search", ProjectivyRowOrder.CONTINUE_WATCHING))
     }
 
     @Test

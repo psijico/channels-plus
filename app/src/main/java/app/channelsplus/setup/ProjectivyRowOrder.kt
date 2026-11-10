@@ -4,15 +4,17 @@ package app.channelsplus.setup
 internal object ProjectivyRowOrder {
     const val CONTINUE_WATCHING = "Continue Watching"
 
-    enum class Move { Up, Down, RowNotVisible, AnchorNotVisible }
+    enum class Move { Up, Down, DownAndStop, RowNotVisible }
 
-    /** Null means the row is already directly below its anchor. Missing headers are never moved blindly. */
+    /** Null means the row is already directly below its anchor. */
     fun nextMove(order: List<String>, row: String, anchor: String?): Move? {
         val rowIndex = order.indexOf(row)
         val anchorIndex = anchor?.let(order::indexOf) ?: -1
+        val continueWatchingIndex = order.indexOf(CONTINUE_WATCHING)
         return when {
             rowIndex < 0 -> Move.RowNotVisible
-            anchor != null && anchorIndex < 0 -> Move.AnchorNotVisible
+            continueWatchingIndex >= 0 && rowIndex < continueWatchingIndex -> Move.DownAndStop
+            anchor != null && anchorIndex < 0 -> Move.Up
             anchor == null && rowIndex == 0 -> null
             anchor == null -> Move.Up
             rowIndex == anchorIndex + 1 -> null
