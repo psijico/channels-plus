@@ -68,7 +68,7 @@ enum class Section(val title: String, val summary: String, val icon: ImageVector
     Setup("Home screen setup", "Arrange rows in Projectivy", Icons.Rounded.AccessibilityNew, Color(0xFFB8C7D9)),
     Keys("API keys", "TMDB and MDBList", Icons.Rounded.Key, Color(0xFFFFB95A)),
     Cards("Cards", "Ratings and card shape", Icons.Rounded.Palette, Color(0xFFA8C7FA)),
-    About("About", "Version and credits", Icons.Rounded.Info, Color(0xFFCAC4D0)),
+    About("About", "Version, updates and credits", Icons.Rounded.Info, Color(0xFFCAC4D0)),
 }
 
 /** Two panes, like Settings on a large screen: sections on the left, the chosen one on the right. */
@@ -83,6 +83,7 @@ fun MainScreen(viewModel: MainViewModel) {
     val projectivyInstalled by viewModel.projectivyInstalled.collectAsStateWithLifecycle()
     val phonePairing by viewModel.phonePairing.collectAsStateWithLifecycle()
     val phonePairingError by viewModel.phonePairingError.collectAsStateWithLifecycle()
+    val update by viewModel.update.collectAsStateWithLifecycle()
     val lifecycleOwner = LocalLifecycleOwner.current
     var section by rememberSaveable { mutableStateOf(Section.Rows) }
     var openRowId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -156,7 +157,7 @@ fun MainScreen(viewModel: MainViewModel) {
                             onShowRatings = viewModel::setShowRatings,
                             onCardStyle = viewModel::setCardStyle,
                         )
-                        Section.About -> AboutPane()
+                        Section.About -> AboutPane(update = update, onUpdate = viewModel::onUpdateAction)
                     }
                 }
             }

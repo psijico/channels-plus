@@ -30,6 +30,8 @@ import app.channelsplus.pairing.PhonePairingCredentials
 import app.channelsplus.setup.ProjectivySetupService
 import app.channelsplus.setup.SetupRowSelection
 import app.channelsplus.tmdb.TmdbCatalog
+import app.channelsplus.update.AppUpdater
+import app.channelsplus.update.UpdateState
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
@@ -50,10 +52,25 @@ class MainViewModel(
     serviceLogos: ServiceLogos,
     publishStatusStore: PublishStatusStore,
     private val publisher: HomePublisher,
+    private val updater: AppUpdater,
 ) : ViewModel() {
 
     val logos: StateFlow<Map<String, File>> = serviceLogos.files
     val publishStatus: StateFlow<PublishStatus> = publishStatusStore.status
+    val update: StateFlow<UpdateState> = updater.state
+
+    /** The Updates row does whatever comes next: check, download and install, or ask for permission. */
+    fun onUpdateAction() {
+        viewModelScope.launch {
+            when (val state = updater.state.value) {
+                is UpdateState.Available -> if (updater.download(state.manifest)) updater.install(state.manifest, interactive = true)
+                is UpdateState.Ready -> updater.install(state.manifest, interactive = true)
+                is UpdateState.NeedsPermission -> updater.install(state.manifest, interactive = true)
+                UpdateState.Checking, is UpdateState.Downloading, is UpdateState.Installing -> Unit
+                UpdateState.Idle, is UpdateState.UpToDate, is UpdateState.Failed -> updater.check()
+            }
+        }
+    }
 
     private val _projectivyEnabled = MutableStateFlow(ProjectivySetupService.isEnabled(context))
     val projectivyEnabled = _projectivyEnabled.asStateFlow()
@@ -233,7 +250,7 @@ class MainViewModel(
         val Factory = viewModelFactory {
             initializer {
                 val app = this[APPLICATION_KEY] as ChannelsPlusApp
-                MainViewModel(app, app.settings, app.credentials, app.serviceLogos, app.publishStatus, app.publisher)
+                MainViewModel(app, app.settings, app.credentials, app.serviceLogos, app.publishStatus, app.publisher, app.updater)
             }
         }
     }
