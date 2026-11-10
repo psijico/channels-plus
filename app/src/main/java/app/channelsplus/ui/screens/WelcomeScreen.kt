@@ -72,9 +72,9 @@ fun WelcomeScreen(
             Image(
                 painter = painterResource(R.drawable.ic_launcher_user_foreground),
                 contentDescription = null,
-                modifier = Modifier.size(96.dp).clip(RoundedCornerShape(28.dp)),
+                modifier = Modifier.size(80.dp).clip(RoundedCornerShape(24.dp)),
             )
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(20.dp))
             Text("Welcome to Channels+", style = MaterialTheme.typography.headlineLarge)
             Text("for Stremio", style = MaterialTheme.typography.titleLarge, color = colors.onSurfaceVariant)
             Spacer(Modifier.height(20.dp))
@@ -82,6 +82,16 @@ fun WelcomeScreen(
                 "Channels+ adds rows of movies, shows and live sports to your TV's home screen. Pick a card and it opens in Stremio.",
                 style = MaterialTheme.typography.bodyLarge,
                 color = colors.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(28.dp))
+            // Here rather than under the steps, so the whole screen fits without scrolling.
+            PreferenceItem(
+                title = "Get started",
+                summary = if (setupFirst) "You can turn on Home screen setup later in Channels+." else null,
+                selected = true,
+                leading = { IconBadge(Icons.Rounded.PlayArrow, colors.primary) },
+                onClick = onDone,
+                modifier = if (setupFirst) Modifier else Modifier.focusRequester(firstAction),
             )
         }
         Spacer(Modifier.width(36.dp))
@@ -111,17 +121,6 @@ fun WelcomeScreen(
                         modifier = if (setupFirst) Modifier.focusRequester(firstAction) else Modifier,
                     )
                 }
-            }
-            item { Spacer(Modifier.height(20.dp)) }
-            item(key = "start") {
-                PreferenceItem(
-                    title = "Get started",
-                    summary = if (setupFirst) "You can turn on Home screen setup later in Channels+." else null,
-                    selected = true,
-                    leading = { IconBadge(Icons.Rounded.PlayArrow, colors.primary) },
-                    onClick = onDone,
-                    modifier = if (setupFirst) Modifier else Modifier.focusRequester(firstAction),
-                )
             }
         }
     }
