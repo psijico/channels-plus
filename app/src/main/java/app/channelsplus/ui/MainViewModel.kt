@@ -136,7 +136,9 @@ class MainViewModel(
             val serviceReady = projectivyInstalled && ProjectivySetupService.isReady(context)
             val canShowProgress = serviceReady && selected.isNotEmpty() &&
                 ProjectivySetupService.showProgress(context, selected.size)
+            val outcomes = mutableMapOf<String, Boolean>()
             publisher.publishAll { title, success ->
+                outcomes[title] = success
                 if (canShowProgress) ProjectivySetupService.reportPublishedRow(title, success)
             }
 
@@ -146,11 +148,12 @@ class MainViewModel(
                 return@launch
             }
 
+            val selection = SetupRowSelection.resolve(selected.map(RowDefinition::title), outcomes)
             when {
                 !projectivyInstalled -> {
                     Toast.makeText(
                         context,
-                        SetupRowSelection.unavailableMessage(false, false, emptyList()),
+                        SetupRowSelection.unavailableMessage(false, false, selection.skipped),
                         Toast.LENGTH_LONG,
                     ).show()
                     ProjectivySetupService.cancelProgress()
@@ -158,20 +161,25 @@ class MainViewModel(
                 !serviceReady -> {
                     Toast.makeText(
                         context,
-                        SetupRowSelection.unavailableMessage(true, false, emptyList()),
+                        SetupRowSelection.unavailableMessage(true, false, selection.skipped),
                         Toast.LENGTH_LONG,
                     ).show()
                     ProjectivySetupService.cancelProgress()
                 }
-                selected.isEmpty() -> {
-                    ProjectivySetupService.cancelProgress()
-                    Toast.makeText(context, "Choose at least one row before arranging your home screen.", Toast.LENGTH_LONG).show()
-                }
-                !ProjectivySetupService.start(selected.map(RowDefinition::title)) -> {
+                selection.published.isEmpty() -> {
                     ProjectivySetupService.cancelProgress()
                     Toast.makeText(
                         context,
-                        SetupRowSelection.unavailableMessage(true, false, emptyList()),
+                        if (selection.skipped.isEmpty()) "Choose at least one row before arranging your home screen."
+                        else "No rows were published. Could not publish: ${selection.skipped.joinToString(", ")}.",
+                        Toast.LENGTH_LONG,
+                    ).show()
+                }
+                !ProjectivySetupService.start(selection.published, selection.skipped) -> {
+                    ProjectivySetupService.cancelProgress()
+                    Toast.makeText(
+                        context,
+                        SetupRowSelection.unavailableMessage(true, false, selection.skipped),
                         Toast.LENGTH_LONG,
                     ).show()
                 }

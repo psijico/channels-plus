@@ -38,7 +38,7 @@ class ProjectivySetupService : AccessibilityService() {
         return super.onUnbind(intent)
     }
 
-    private fun begin(rows: List<String>) {
+    private fun begin(rows: List<String>, skippedRows: List<String>) {
         if (rows.isEmpty() || !running.compareAndSet(false, true)) return
         Thread {
             try {
@@ -49,6 +49,9 @@ class ProjectivySetupService : AccessibilityService() {
                 Log.i(TAG, "Home screen setup finished: rows=${rows.size}")
                 mainHandler.post {
                     overlay?.finished()
+                    if (skippedRows.isNotEmpty()) {
+                        Toast.makeText(this, "Could not publish: ${skippedRows.joinToString(", ")}", Toast.LENGTH_LONG).show()
+                    }
                     mainHandler.postDelayed(removeOverlayTask, FINISHED_SCREEN_MS)
                 }
             } catch (error: Exception) {
@@ -353,9 +356,9 @@ class ProjectivySetupService : AccessibilityService() {
         }
 
         /** Starts only after the explicit Add to home screen / Update now action publishes rows. */
-        fun start(rows: List<String>): Boolean {
+        fun start(rows: List<String>, skippedRows: List<String> = emptyList()): Boolean {
             val service = instance ?: return false
-            service.begin(rows)
+            service.begin(rows, skippedRows)
             return true
         }
 
