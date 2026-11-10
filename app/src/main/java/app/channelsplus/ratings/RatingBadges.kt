@@ -13,7 +13,7 @@ enum class RatingsLayout { Bar, Corner }
 /** Turns MDBList scores into what a card shows. Only real, positive scores appear; nothing is guessed. */
 object RatingBadges {
     // Bump when the poster drawing changes, so launchers fetch the new image.
-    private const val STYLE_VERSION = 2
+    private const val STYLE_VERSION = 3
     // Rotten Tomatoes' own cutoff between fresh and rotten, for critics and audience alike.
     private const val FRESH_PERCENT = 60.0
     private val SAFE_NAME = Regex("[a-z]+-\\d+-[0-9a-f]+\\.jpg")
@@ -31,17 +31,23 @@ object RatingBadges {
         audience(ratings)?.let { add("Aud ${it.toInt()}%") }
     }.takeIf { it.isNotEmpty() }?.joinToString(" · ")
 
-    /** How a card style shows scores on its art, or null for clean art. */
+    /** How a card style draws scores; Google TV keeps its corner layout available for a logo-only image. */
     fun layoutFor(style: CardStyle, showRatings: Boolean): RatingsLayout? = when {
-        !showRatings -> null
-        // Google TV art doubles as the launcher's full-screen background, so a band would cut across it.
+        // Google TV art can carry a title logo even when ratings are off.
         style == CardStyle.GoogleTv -> RatingsLayout.Corner
+        !showRatings -> null
         else -> RatingsLayout.Bar
     }
 
     /** Changes with the art, the scores and the layout, because launchers cache images by address. */
-    fun posterFileName(mediaPath: String, tmdbId: Long, artUrl: String, ratings: List<Rating>, layout: RatingsLayout): String =
-        "$mediaPath-$tmdbId-${Integer.toHexString("$artUrl|${summary(ratings)}|$layout|$STYLE_VERSION".hashCode())}.jpg"
+    fun posterFileName(
+        mediaPath: String,
+        tmdbId: Long,
+        artUrl: String,
+        ratings: List<Rating>,
+        layout: RatingsLayout,
+        logoPath: String? = null,
+    ): String = "$mediaPath-$tmdbId-${Integer.toHexString("$artUrl|${summary(ratings)}|$layout|$logoPath|$STYLE_VERSION".hashCode())}.jpg"
 
     fun isSafeFileName(name: String): Boolean = SAFE_NAME.matches(name)
 

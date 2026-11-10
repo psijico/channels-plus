@@ -47,7 +47,7 @@ class TmdbCatalogTest {
     fun parsesMoviesAndShowsAndSkipsBrokenEntries() {
         val body = """
             {"results":[
-              {"id":1,"title":"Movie A","overview":"o","poster_path":"/p.jpg","backdrop_path":"/b.jpg","vote_average":7.5,"release_date":"2024-05-01"},
+              {"id":1,"title":"Movie A","overview":"o","poster_path":"/p.jpg","backdrop_path":"/b.jpg","vote_average":7.5,"release_date":"2024-05-01","genre_ids":[28,18]},
               {"id":2,"name":"Show B","first_air_date":"2019-01-02","poster_path":null},
               {"title":"No id"},
               {"id":3}
@@ -57,6 +57,7 @@ class TmdbCatalogTest {
         assertEquals(listOf(1L, 2L), titles.map { it.id })
         assertEquals("Movie A", titles[0].title)
         assertEquals("2024", titles[0].year)
+        assertEquals(listOf(28, 18), titles[0].genreIds)
         assertEquals("Show B", titles[1].title)
         assertEquals("2019", titles[1].year)
         assertNull(titles[1].posterPath)

@@ -7,6 +7,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -21,6 +22,7 @@ data class TmdbTitle(
     val backdropPath: String?,
     val voteAverage: Double,
     val releaseDate: String?,
+    val genreIds: List<Int> = emptyList(),
 ) {
     val year: String? get() = releaseDate?.take(4)?.takeIf { it.length == 4 }
 }
@@ -75,6 +77,7 @@ object TmdbCatalog {
                 backdropPath = item.string("backdrop_path"),
                 voteAverage = item["vote_average"]?.jsonPrimitive?.doubleOrNull ?: 0.0,
                 releaseDate = item.string("release_date") ?: item.string("first_air_date"),
+                genreIds = item["genre_ids"]?.jsonArray?.mapNotNull { it.jsonPrimitive.intOrNull }.orEmpty(),
             )
         }
     }

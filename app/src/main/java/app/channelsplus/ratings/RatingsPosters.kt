@@ -3,6 +3,7 @@ package app.channelsplus.ratings
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
@@ -11,9 +12,12 @@ import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffColorFilter
 import android.net.Uri
 import android.util.Log
 import app.channelsplus.catalog.MediaType
+import app.channelsplus.tmdb.TmdbClient
 import java.io.File
 import java.io.IOException
 import java.io.OutputStream
@@ -27,9 +31,10 @@ class RatingsPosters private constructor(
     private val cache: RatingsCache,
     private val directory: File,
     private val shouldFetch: Boolean,
-    private val shouldDraw: Boolean,
+    private val shouldDrawRatings: Boolean,
 ) {
     private val referencedPosters = mutableSetOf<String>()
+    private val titleLogoPaths = HashMap<String, String>()
     private val deadline = System.currentTimeMillis() + PASS_TIME_LIMIT_MS
     private var directoryBytes = directory.listFiles().orEmpty().sumOf(File::length)
     private var renderBudget = 0
@@ -54,17 +59,23 @@ class RatingsPosters private constructor(
         }
     }
 
+    fun setTitleLogoPaths(media: MediaType, paths: Map<Long, String>) {
+        titleLogoPaths.clear()
+        paths.forEach { (id, path) -> titleLogoPaths["${media.tmdbPath}:$id"] = path }
+    }
+
 
     /** Returns a content URI for an image with scores, or null to keep the remote TMDB image. */
     fun posterUri(media: MediaType, tmdbId: Long, artUrl: String, layout: RatingsLayout): Uri? {
-        if (!shouldDraw || expired()) return null
+        if (expired()) return null
         val ratings = cache.ratings(media, tmdbId)
-        val badges = RatingBadges.badges(ratings)
-        if (badges.isEmpty()) return null
+        val badges = if (shouldDrawRatings) RatingBadges.badges(ratings) else emptyList()
+        val logoPath = titleLogoPaths["${media.tmdbPath}:$tmdbId"]
+        if (badges.isEmpty() && logoPath == null) return null
 
-        val name = RatingBadges.posterFileName(media.tmdbPath, tmdbId, artUrl, ratings, layout)
+        val name = RatingBadges.posterFileName(media.tmdbPath, tmdbId, artUrl, ratings, layout, logoPath)
         val target = File(directory, name)
-        if (!target.isFile && !renderPoster(artUrl, badges, layout, target)) return null
+        if (!target.isFile && !renderPoster(artUrl, badges, layout, target, logoPath)) return null
         referencedPosters += name
         return Uri.parse("content://${context.packageName}$AUTHORITY_SUFFIX/$name")
     }
@@ -78,7 +89,7 @@ class RatingsPosters private constructor(
         }
     }
 
-    private fun renderPoster(artUrl: String, badges: List<Badge>, layout: RatingsLayout, target: File): Boolean {
+    private fun renderPoster(artUrl: String, badges: List<Badge>, layout: RatingsLayout, target: File, logoPath: String?): Boolean {
         if (renderBudget <= 0 || expired()) return false
         if (directoryBytes >= MAX_DIRECTORY_BYTES) return false
         renderBudget--
@@ -89,7 +100,7 @@ class RatingsPosters private constructor(
             try {
                 when (layout) {
                     RatingsLayout.Bar -> drawBadges(poster, badges)
-                    RatingsLayout.Corner -> drawCornerBadges(poster, badges)
+                    RatingsLayout.Corner -> drawCornerBadges(poster, badges, logoPath)
                 }
                 temp.outputStream().use { fileStream ->
                     val available = (MAX_DIRECTORY_BYTES - directoryBytes).coerceAtLeast(0)
@@ -158,7 +169,11 @@ class RatingsPosters private constructor(
      * photo. That corner stays visible when the launcher fills the screen with this image: its cards
      * and title cover the bottom, and its clock sits top-right.
      */
-    private fun drawCornerBadges(backdrop: Bitmap, badges: List<Badge>) {
+    private fun drawCornerBadges(backdrop: Bitmap, badges: List<Badge>, logoPath: String?) {
+        if (badges.isEmpty()) {
+            drawTitleLogo(backdrop, logoPath)
+            return
+        }
         val width = backdrop.width.toFloat()
         val height = backdrop.height.toFloat()
         val margin = width * 0.035f
@@ -226,6 +241,39 @@ class RatingsPosters private constructor(
             canvas.drawText(badge.value, x + valueOffset(badge), baseline, text)
             x += valueOffset(badge) + text.measureText(badge.value) + gap()
         }
+        drawTitleLogo(backdrop, logoPath)
+    }
+
+    private fun drawTitleLogo(backdrop: Bitmap, logoPath: String?) {
+        if (logoPath == null || !LOGO_PATH.matches(logoPath) || ".." in logoPath) return
+        val logo = runCatching { downloadBitmap("${TmdbClient.IMAGE_BASE_URL}/w500$logoPath") }
+            .onFailure { Log.w(TAG, "Title logo download failed: ${it.javaClass.simpleName}") }
+            .getOrNull() ?: return
+        try {
+            val width = backdrop.width.toFloat()
+            val height = backdrop.height.toFloat()
+            val maxWidth = width * 0.28f
+            val maxHeight = height * 0.18f
+            val scale = minOf(maxWidth / logo.width, maxHeight / logo.height)
+            if (!scale.isFinite() || scale <= 0f) return
+            val logoWidth = logo.width * scale
+            val logoHeight = logo.height * scale
+            val margin = width * 0.035f
+            val destination = RectF(margin, height - margin - logoHeight, margin + logoWidth, height - margin)
+            val alpha = runCatching { logo.extractAlpha() }.getOrNull()
+            if (alpha != null) {
+                val shadow = RectF(destination).apply { offset(0f, logoHeight * 0.025f) }
+                val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    colorFilter = PorterDuffColorFilter(Color.argb(190, 0, 0, 0), PorterDuff.Mode.SRC_IN)
+                    maskFilter = BlurMaskFilter(maxOf(2f, logoHeight * 0.08f), BlurMaskFilter.Blur.NORMAL)
+                }
+                Canvas(backdrop).drawBitmap(alpha, null, shadow, shadowPaint)
+                alpha.recycle()
+            }
+            Canvas(backdrop).drawBitmap(logo, null, destination, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+        } finally {
+            logo.recycle()
+        }
     }
 
     private fun expired() = System.currentTimeMillis() >= deadline
@@ -252,6 +300,7 @@ class RatingsPosters private constructor(
         private const val CONNECT_TIMEOUT_MS = 10_000
         private const val READ_TIMEOUT_MS = 15_000
         private const val JPEG_QUALITY = 85
+        private val LOGO_PATH = Regex("/[A-Za-z0-9_./-]+\\.(?:png|jpe?g|webp)", RegexOption.IGNORE_CASE)
 
         fun create(context: Context, key: () -> String?, enabled: Boolean): RatingsPosters {
             val app = context.applicationContext
@@ -265,7 +314,7 @@ class RatingsPosters private constructor(
                 cache,
                 directory,
                 shouldFetch = hasKey,
-                shouldDraw = hasKey,
+                shouldDrawRatings = hasKey,
             )
         }
 

@@ -12,8 +12,12 @@ import app.channelsplus.data.SettingsRepository
 import app.channelsplus.ratings.RatingsPosters
 import app.channelsplus.sports.SportsCatalogClient
 import app.channelsplus.tmdb.TmdbCatalog
+import app.channelsplus.tmdb.TmdbCardMetadata
+import app.channelsplus.tmdb.TmdbCardMetadataCache
+import app.channelsplus.tmdb.TmdbCardDetails
 import app.channelsplus.tmdb.TmdbClient
 import app.channelsplus.tmdb.TmdbTitle
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -55,6 +59,9 @@ class HomePublisher(
         status.set(status.status.value.copy(state = PublishStatus.State.Publishing))
 
         val ratings = RatingsPosters.create(context, { credentials.get(Credential.MdbList) }, display.showRatings)
+        val metadataCache = TmdbCardMetadataCache(File(context.noBackupFilesDir, "tmdb_card_metadata.json")).apply { load() }
+        val metadataSession = TmdbCardMetadataSession(tmdb, metadataCache)
+        val programMetadata = mutableMapOf<String, CardProgramMetadata>()
         var failed = 0
         for (row in publishable) {
             val success = runCatching {
@@ -70,7 +77,22 @@ class HomePublisher(
                     else -> {
                         val titles = fetch(row)
                         row.source.mediaType?.let { media -> ratings.prepare(media, titles.map(TmdbTitle::id)) }
-                        channels.publish(row, titles, style, ratings, display.showRatings)
+                        val detailsById = titles.associate { title ->
+                            title.id to metadataSession.details(title.media, title.id)
+                        }
+                        row.source.mediaType?.let { media ->
+                            val logoPaths = if (style == app.channelsplus.data.CardStyle.GoogleTv) {
+                                detailsById.mapNotNull { (id, details) -> details?.logoPath?.let { id to it } }.toMap()
+                            } else emptyMap()
+                            ratings.setTitleLogoPaths(media, logoPaths)
+                        }
+                        val count = channels.publish(row, titles, style, ratings, display.showRatings)
+                        if (count > 0) titles.forEach { title ->
+                            val details = detailsById[title.id]
+                            programMetadata[PreviewProgramMetadataWriter.internalId(row.id, title.id)] =
+                                title.toProgramMetadata(details)
+                        }
+                        count
                     }
                 }
             }
@@ -82,6 +104,8 @@ class HomePublisher(
                 .isSuccess
             runCatching { onRowFinished(row.title, success) }
         }
+        runCatching { metadataCache.save() }.onFailure { Log.w(TAG, "TMDB metadata cache save failed: ${it.javaClass.simpleName}") }
+        PreviewProgramMetadataWriter.update(context.contentResolver, programMetadata)
         ratings.finish(failed)
         PosterArtRefresh.refresh(context.contentResolver, "${context.packageName}.posters", System.nanoTime().toString())
         val allFailed = publishable.isNotEmpty() && failed == publishable.size
@@ -104,9 +128,59 @@ class HomePublisher(
         }.distinctBy { it.id }.take(MAX_CARDS)
     }
 
+    private fun TmdbTitle.toProgramMetadata(details: TmdbCardDetails?) = CardProgramMetadata(
+        genres = TmdbCardMetadata.genreNames(media, genreIds),
+        runtimeMillis = details?.runtimeMinutes?.toLong()?.times(60_000L),
+        contentRating = TmdbCardMetadata.contentRating(media, details?.usCertification),
+        reviewPercent = TmdbCardMetadata.reviewPercent(voteAverage),
+    )
+
     private companion object {
         const val TAG = "ChannelsPlus"
         const val PAGES = 2
         const val MAX_CARDS = 30
+    }
+}
+
+/** Fetches missing per-title metadata once per cache TTL, with a bounded part of each publish pass. */
+private class TmdbCardMetadataSession(
+    private val tmdb: TmdbClient,
+    private val cache: TmdbCardMetadataCache,
+) {
+    private val deadline = System.currentTimeMillis() + PASS_TIME_LIMIT_MS
+    private val failedTitles = mutableSetOf<String>()
+    private var requests = 0
+    private var consecutiveFailures = 0
+    private var stopped = false
+
+    fun details(media: app.channelsplus.catalog.MediaType, id: Long): TmdbCardDetails? {
+        val cached = cache.get(media, id)
+        if (!cache.needsFetch(media, id)) return cached
+        val key = "${media.tmdbPath}:$id"
+        if (key in failedTitles || stopped || requests >= MAX_REQUESTS_PER_PASS || System.currentTimeMillis() >= deadline) return cached
+        requests++
+        val append = if (media == app.channelsplus.catalog.MediaType.Movie) "images,release_dates" else "images,content_ratings"
+        return runCatching {
+            val response = tmdb.get(
+                "/${media.tmdbPath}/$id",
+                mapOf("language" to "en-US", "append_to_response" to append, "include_image_language" to "en,null"),
+            )
+            val details = TmdbCardMetadata.parseDetails(response, media) ?: TmdbCardDetails()
+            cache.store(media, id, details)
+            consecutiveFailures = 0
+            details
+        }.onFailure {
+            failedTitles += key
+            consecutiveFailures++
+            if (consecutiveFailures >= MAX_CONSECUTIVE_FAILURES) stopped = true
+            Log.w(TAG, "TMDB card metadata request failed: ${it.javaClass.simpleName}")
+        }.getOrNull() ?: cached
+    }
+
+    private companion object {
+        const val TAG = "ChannelsPlusPublish"
+        const val MAX_REQUESTS_PER_PASS = 180
+        const val MAX_CONSECUTIVE_FAILURES = 3
+        const val PASS_TIME_LIMIT_MS = 5L * 60L * 1000L
     }
 }
