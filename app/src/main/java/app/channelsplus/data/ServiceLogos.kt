@@ -51,12 +51,18 @@ class ServiceLogos(context: Context, private val tmdb: TmdbClient) {
         }.filterValues { it.isNotEmpty() }
     }
 
-    private fun fileFor(service: StreamingService) = File(dir, "${service.key}.jpg")
+    private fun fileFor(service: StreamingService) = file(dir, service.key)
 
     private fun cachedFiles(): Map<String, File> =
         Catalog.services.associate { it.key to fileFor(it) }.filterValues { it.exists() }
 
-    private companion object {
-        const val TAG = "ChannelsPlus"
+    companion object {
+        private const val TAG = "ChannelsPlus"
+
+        /** Where a service's logo is kept, whether or not it has been downloaded yet. */
+        fun file(context: Context, serviceKey: String): File =
+            file(File(context.applicationContext.noBackupFilesDir, "service_logos"), serviceKey)
+
+        private fun file(dir: File, serviceKey: String) = File(dir, "$serviceKey.jpg")
     }
 }

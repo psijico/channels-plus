@@ -2,8 +2,6 @@ package app.channelsplus.publish
 
 import android.content.Context
 import android.content.Intent
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.net.Uri
 import android.util.Log
 import androidx.tvprovider.media.tv.PreviewChannel
@@ -176,7 +174,8 @@ class HomeChannels(context: Context) {
             .setDescription(row.summary)
             .setAppLinkIntentUri(Uri.parse(Intent(context, MainActivity::class.java).toUri(Intent.URI_INTENT_SCHEME)))
             .setInternalProviderId(row.id)
-            .setLogo(logo)
+            // A bitmap also stops the library looking for a stored logo on a channel that does not exist yet.
+            .setLogo(RowLogos.bitmap(context, row))
             .build()
 
         val saved = channelIds.getLong(row.id, -1L)
@@ -191,14 +190,7 @@ class HomeChannels(context: Context) {
         return created
     }
 
-    // Handing over a bitmap stops the library looking for a stored logo on a channel that does not exist yet.
-    private val logo: Bitmap by lazy {
-        val full = BitmapFactory.decodeResource(context.resources, R.drawable.ic_launcher_user_foreground)
-        Bitmap.createScaledBitmap(full, LOGO_SIZE, LOGO_SIZE, true)
-    }
-
     private companion object {
         const val TAG = "ChannelsPlus"
-        const val LOGO_SIZE = 256
     }
 }
