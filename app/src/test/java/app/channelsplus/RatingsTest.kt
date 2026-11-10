@@ -1,12 +1,14 @@
 package app.channelsplus
 
 import app.channelsplus.catalog.MediaType
+import app.channelsplus.data.CardStyle
 import app.channelsplus.ratings.MdbListClient
 import app.channelsplus.ratings.MdbListParser
 import app.channelsplus.ratings.MdbListResult
 import app.channelsplus.ratings.Rating
 import app.channelsplus.ratings.RatingBadges
 import app.channelsplus.ratings.RatingsCache
+import app.channelsplus.ratings.RatingsLayout
 import app.channelsplus.ratings.RatingsPosters
 import app.channelsplus.ratings.BoundedOutputStream
 import java.io.ByteArrayOutputStream
@@ -67,6 +69,24 @@ class RatingsTest {
         assertEquals("IMDb 8.5 · RT 59% · Aud 100%", RatingBadges.summary(ratings))
         assertEquals(3, RatingBadges.badges(ratings).size)
         assertNull(RatingBadges.summary(listOf(Rating("imdb", 0.0), Rating("tomatoes", 101.0))))
+    }
+
+    @Test
+    fun everyCardStyleShowsRatingsUnlessTheyAreTurnedOff() {
+        assertEquals(RatingsLayout.Corner, RatingBadges.layoutFor(CardStyle.GoogleTv, showRatings = true))
+        assertEquals(RatingsLayout.Bar, RatingBadges.layoutFor(CardStyle.Poster, showRatings = true))
+        assertEquals(RatingsLayout.Bar, RatingBadges.layoutFor(CardStyle.Landscape, showRatings = true))
+        CardStyle.entries.forEach { assertNull(RatingBadges.layoutFor(it, showRatings = false)) }
+    }
+
+    @Test
+    fun posterNamesDifferByLayoutAndStaySafeForTheProvider() {
+        val ratings = listOf(Rating("imdb", 8.4))
+        val bar = RatingBadges.posterFileName("movie", 155, "https://image.example/a.jpg", ratings, RatingsLayout.Bar)
+        val corner = RatingBadges.posterFileName("movie", 155, "https://image.example/a.jpg", ratings, RatingsLayout.Corner)
+        assertTrue(bar != corner)
+        assertTrue(RatingBadges.isSafeFileName(bar))
+        assertTrue(RatingBadges.isSafeFileName(corner))
     }
 
     @Test
