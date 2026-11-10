@@ -1,16 +1,19 @@
 package app.channelsplus.setup
 
 import android.accessibilityservice.AccessibilityService
-import android.content.res.ColorStateList
 import android.graphics.Color
+import android.graphics.Outline
 import android.graphics.PixelFormat
 import android.view.Gravity
+import android.view.View
 import android.view.ViewGroup
+import android.view.ViewOutlineProvider
 import android.view.WindowManager
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.ProgressBar
 import android.widget.TextView
+import app.channelsplus.R
 
 /** Non-interactive full-screen progress window using the app's Material 3 dark palette. */
 internal class SetupProgressOverlay(
@@ -28,10 +31,18 @@ internal class SetupProgressOverlay(
     private val subtitle = label(estimatedTime(rowCount), 19, secondary)
     private val description = label("Loading your rows", 16, secondary)
     private val percent = label("0%", 18, Color.WHITE, bold = true)
-    private val bar = ProgressBar(service, null, android.R.attr.progressBarStyleHorizontal).apply {
-        max = 100
-        progressTintList = ColorStateList.valueOf(primary)
-        progressBackgroundTintList = ColorStateList.valueOf(Color.rgb(73, 69, 79))
+    private val bar = WavyProgressView(service, primary, Color.rgb(73, 69, 79)) // Material 3 surface variant track
+
+    // The app icon as a rounded tile, the way Android shows app icons.
+    private val logo = ImageView(service).apply {
+        setImageResource(R.drawable.ic_launcher_user_foreground)
+        scaleType = ImageView.ScaleType.CENTER_CROP
+        outlineProvider = object : ViewOutlineProvider() {
+            override fun getOutline(view: View, outline: Outline) {
+                outline.setRoundRect(0, 0, view.width, view.height, view.width * 0.24f)
+            }
+        }
+        clipToOutline = true
     }
 
     private val root = FrameLayout(service).apply {
@@ -40,9 +51,10 @@ internal class SetupProgressOverlay(
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             setPadding(dp(80), dp(36), dp(80), dp(36))
+            addView(logo, LinearLayout.LayoutParams(dp(120), dp(120)).apply { bottomMargin = dp(32) })
             addView(title)
-            addView(subtitle, params(top = 12, bottom = 42))
-            addView(bar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(8)))
+            addView(subtitle, params(top = 12, bottom = 40))
+            addView(bar, LinearLayout.LayoutParams(dp(720), ViewGroup.LayoutParams.WRAP_CONTENT))
             addView(percent, params(top = 20))
             addView(description, params(top = 8))
         }
@@ -70,13 +82,13 @@ internal class SetupProgressOverlay(
     fun advance(value: String) {
         completed++
         val valuePercent = if (total == 0) 0 else (completed * 100 / total).coerceIn(0, 99)
-        bar.progress = valuePercent
+        bar.setProgress(valuePercent / 100f)
         percent.text = "$valuePercent%"
         description.text = value
     }
 
     fun finished() {
-        bar.progress = 100
+        bar.complete()
         percent.text = "100%"
         title.text = "Your rows are ready"
         subtitle.text = "They are arranged on your home screen."
