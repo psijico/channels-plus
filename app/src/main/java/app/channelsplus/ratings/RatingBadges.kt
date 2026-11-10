@@ -13,7 +13,7 @@ enum class RatingsLayout { Bar, Corner }
 /** Turns MDBList scores into what a card shows. Only real, positive scores appear; nothing is guessed. */
 object RatingBadges {
     // Bump when the poster drawing changes, so launchers fetch the new image.
-    private const val STYLE_VERSION = 2
+    private const val STYLE_VERSION = 3
     // Rotten Tomatoes' own cutoff between fresh and rotten, for critics and audience alike.
     private const val FRESH_PERCENT = 60.0
     private val SAFE_NAME = Regex("[a-z]+-\\d+-[0-9a-f]+\\.jpg")
