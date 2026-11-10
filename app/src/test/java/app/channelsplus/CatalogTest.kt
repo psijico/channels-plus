@@ -35,6 +35,7 @@ class CatalogTest {
     @Test
     fun defaultsAreKnownAndLeaveSportsOff() {
         Catalog.defaultRowIds.forEach { assertNotNull(Catalog.row(it)) }
+        assertTrue("search" in Catalog.defaultRowIds)
         assertFalse("sports" in Catalog.defaultRowIds)
     }
 

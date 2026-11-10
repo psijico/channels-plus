@@ -17,6 +17,9 @@ import app.channelsplus.catalog.MediaType
 import app.channelsplus.catalog.RowDefinition
 import app.channelsplus.data.CardStyle
 import app.channelsplus.ratings.RatingsPosters
+import app.channelsplus.search.SearchActivity
+import app.channelsplus.sports.SportsCatalogClient
+import app.channelsplus.sports.SportsEvent
 import app.channelsplus.tmdb.TmdbTitle
 
 /**
@@ -27,6 +30,70 @@ class HomeChannels(context: Context) {
     private val context = context.applicationContext
     private val helper = PreviewChannelHelper(this.context)
     private val channelIds = this.context.getSharedPreferences("home_channels", Context.MODE_PRIVATE)
+
+    /** Publishes the single action card that opens the type-ahead title search. */
+    fun publishSearch(row: RowDefinition): Int {
+        val channelId = channelFor(row)
+        val programKey = "${row.id}:action"
+        val program = PreviewProgram.Builder()
+            .setChannelId(channelId)
+            .setType(PreviewProgramColumns.TYPE_CLIP)
+            .setTitle("Search movies and shows")
+            .setDescription("Find a movie or show on TMDB, then open it in Stremio.")
+            .setPosterArtUri(Uri.parse("android.resource://${context.packageName}/${R.drawable.search_card}"))
+            .setPosterArtAspectRatio(PreviewProgramColumns.ASPECT_RATIO_MOVIE_POSTER)
+            .setIntentUri(Uri.parse(Intent(context, SearchActivity::class.java).toUri(Intent.URI_INTENT_SCHEME)))
+            .setInternalProviderId(programKey)
+            .setWeight(1)
+            .build()
+        val resolver = context.contentResolver
+        val existing = existingPrograms(channelId)
+        val existingId = existing[programKey]
+        if (existingId == null) resolver.insert(TvContractCompat.PreviewPrograms.CONTENT_URI, program.toContentValues())
+        else resolver.update(TvContractCompat.buildPreviewProgramUri(existingId), program.toContentValues(), null, null)
+        existing.filterKeys { it != programKey }.values.forEach { id ->
+            resolver.delete(TvContractCompat.buildPreviewProgramUri(id), null, null)
+        }
+        Log.i(TAG, "Published search action card")
+        return 1
+    }
+
+    /** Creates the launcher row before its optional feed is fetched, so setup can still find it. */
+    fun ensureChannel(row: RowDefinition) {
+        channelFor(row)
+    }
+
+    /** Updates live sports programs in place and removes only IDs this app previously created. */
+    fun publishSports(row: RowDefinition, events: List<SportsEvent>): Int {
+        val channelId = channelFor(row)
+        val existing = existingPrograms(channelId)
+        val resolver = context.contentResolver
+        val programs = events.mapIndexed { index, event ->
+            PreviewProgram.Builder()
+                .setChannelId(channelId)
+                .setType(PreviewProgramColumns.TYPE_CLIP)
+                .setTitle(event.name)
+                .setDescription(event.description.orEmpty())
+                .setPosterArtUri(Uri.parse(event.poster))
+                .setPosterArtAspectRatio(PreviewProgramColumns.ASPECT_RATIO_16_9)
+                .setIntentUri(Uri.parse(Intent(Intent.ACTION_VIEW, Uri.parse(SportsCatalogClient.detailUri(event)))
+                    .toUri(Intent.URI_INTENT_SCHEME)))
+                .setInternalProviderId("${row.id}:${event.type}:${event.id}")
+                .setWeight(events.size - index)
+                .build()
+        }
+        val kept = HashSet<Long>()
+        val fresh = programs.mapNotNull { program ->
+            val id = existing[program.internalProviderId] ?: return@mapNotNull program.toContentValues()
+            resolver.update(TvContractCompat.buildPreviewProgramUri(id), program.toContentValues(), null, null)
+            kept += id
+            null
+        }
+        if (fresh.isNotEmpty()) resolver.bulkInsert(TvContractCompat.PreviewPrograms.CONTENT_URI, fresh.toTypedArray())
+        for (id in existing.values - kept) resolver.delete(TvContractCompat.buildPreviewProgramUri(id), null, null)
+        Log.i(TAG, "Published sports row: cards=${programs.size} new=${fresh.size}")
+        return programs.size
+    }
 
     /**
      * Makes a row's cards match [titles], creating its channel first if needed. Cards are updated in

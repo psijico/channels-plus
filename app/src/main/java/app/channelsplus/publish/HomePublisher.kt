@@ -4,11 +4,13 @@ import android.content.Context
 import android.util.Log
 import app.channelsplus.catalog.Catalog
 import app.channelsplus.catalog.RowDefinition
+import app.channelsplus.catalog.RowSource
 import app.channelsplus.catalog.mediaType
 import app.channelsplus.data.Credential
 import app.channelsplus.data.CredentialStore
 import app.channelsplus.data.SettingsRepository
 import app.channelsplus.ratings.RatingsPosters
+import app.channelsplus.sports.SportsCatalogClient
 import app.channelsplus.tmdb.TmdbCatalog
 import app.channelsplus.tmdb.TmdbClient
 import app.channelsplus.tmdb.TmdbTitle
@@ -40,7 +42,9 @@ class HomePublisher(
         val rows = settings.rowIds.first().mapNotNull(Catalog::row)
         val display = settings.display.first()
         val style = display.cardStyle
-        val publishable = rows.filter { TmdbCatalog.request(it.source, 1) != null }
+        val publishable = rows.filter { row ->
+            row.source == RowSource.Search || row.source == RowSource.Sports || TmdbCatalog.request(row.source, 1) != null
+        }
         channels.removeAllExcept(publishable.map { it.id }.toSet())
 
         if (credentials.get(Credential.Tmdb) == null) {
@@ -53,9 +57,21 @@ class HomePublisher(
         var failed = 0
         for (row in publishable) {
             val success = runCatching {
-                val titles = fetch(row)
-                row.source.mediaType?.let { media -> ratings.prepare(media, titles.map(TmdbTitle::id)) }
-                channels.publish(row, titles, style, ratings, display.showRatings)
+                when (row.source) {
+                    RowSource.Search -> channels.publishSearch(row)
+                    RowSource.Sports -> {
+                        channels.ensureChannel(row)
+                        val events = SportsCatalogClient.fetchToday(credentials.get(Credential.SportsStreams))
+                            ?: error("Sports catalog unavailable")
+                        if (events.isEmpty()) error("Sports catalog empty")
+                        channels.publishSports(row, events)
+                    }
+                    else -> {
+                        val titles = fetch(row)
+                        row.source.mediaType?.let { media -> ratings.prepare(media, titles.map(TmdbTitle::id)) }
+                        channels.publish(row, titles, style, ratings, display.showRatings)
+                    }
+                }
             }
                 .onFailure {
                     failed++

@@ -2,6 +2,8 @@ package app.channelsplus.ui
 
 import android.content.Context
 import android.content.Intent
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
@@ -20,6 +22,10 @@ import app.channelsplus.data.SettingsRepository
 import app.channelsplus.publish.PublishStatus
 import app.channelsplus.publish.PublishStatusStore
 import app.channelsplus.publish.HomePublisher
+import app.channelsplus.pairing.LocalPairingServer
+import app.channelsplus.pairing.PairingPresentation
+import app.channelsplus.pairing.PairingQrCode
+import app.channelsplus.pairing.PhonePairingCredentials
 import app.channelsplus.setup.ProjectivySetupService
 import app.channelsplus.tmdb.TmdbCatalog
 import java.io.File
@@ -49,6 +55,60 @@ class MainViewModel(
 
     private val _projectivyEnabled = MutableStateFlow(ProjectivySetupService.isEnabled(context))
     val projectivyEnabled = _projectivyEnabled.asStateFlow()
+    private val _phonePairing = MutableStateFlow<PairingPresentation?>(null)
+    val phonePairing = _phonePairing.asStateFlow()
+    private val _phonePairingError = MutableStateFlow<String?>(null)
+    val phonePairingError = _phonePairingError.asStateFlow()
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var pairingServer: LocalPairingServer? = null
+
+    fun startPhonePairing() {
+        stopPhonePairing()
+        val server = runCatching {
+            LocalPairingServer(
+                credentialSaver = credentialSaver@{ tmdb, mdblist, sports ->
+                    val imported = PhonePairingCredentials.parse(tmdb, mdblist, sports) ?: return@credentialSaver false
+                    imported.tmdb?.let { credentials.set(Credential.Tmdb, it) }
+                    imported.mdblist?.let { credentials.set(Credential.MdbList, it) }
+                    imported.sports?.let { credentials.set(Credential.SportsStreams, it) }
+                    true
+                },
+                onSaved = {
+                    mainHandler.post {
+                        pairingServer = null
+                        _phonePairing.value = null
+                        _phonePairingError.value = null
+                    }
+                },
+                onExpired = {
+                    mainHandler.post {
+                        pairingServer = null
+                        _phonePairing.value = null
+                        _phonePairingError.value = "The pairing code expired. Start phone setup again to get a new code."
+                    }
+                },
+            )
+        }.onFailure {
+            _phonePairingError.value = "Could not start phone setup on this network."
+        }.getOrNull() ?: return
+
+        pairingServer = server
+        runCatching {
+            server.start()
+            _phonePairing.value = PairingPresentation(PairingQrCode.generateBitmap(server.pairingUrl), server.address)
+        }.onFailure {
+            server.stop()
+            pairingServer = null
+            _phonePairingError.value = "Could not start phone setup on this network."
+        }
+    }
+
+    fun stopPhonePairing() {
+        pairingServer?.stop()
+        pairingServer = null
+        _phonePairing.value = null
+        _phonePairingError.value = null
+    }
 
     fun refreshProjectivyState() {
         _projectivyEnabled.value = ProjectivySetupService.isEnabled(context)
@@ -62,7 +122,11 @@ class MainViewModel(
     fun setupHomeScreen() {
         viewModelScope.launch {
             val selected = settings.rowIds.first().mapNotNull(Catalog::row)
-                .filter { TmdbCatalog.request(it.source, 1) != null }
+                .filter {
+                    it.source == app.channelsplus.catalog.RowSource.Search ||
+                        it.source == app.channelsplus.catalog.RowSource.Sports ||
+                        TmdbCatalog.request(it.source, 1) != null
+                }
             if (Credential.Tmdb !in credentials.saved.value) {
                 publisher.publishAll()
                 return@launch
@@ -120,6 +184,12 @@ class MainViewModel(
 
     private fun launch(block: suspend () -> Unit) {
         viewModelScope.launch { block() }
+    }
+
+    override fun onCleared() {
+        pairingServer?.stop()
+        pairingServer = null
+        super.onCleared()
     }
 
     companion object {

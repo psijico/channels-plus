@@ -13,6 +13,7 @@ import androidx.compose.material.icons.rounded.AccessibilityNew
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.Policy
+import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.SportsScore
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.StarRate
@@ -66,7 +67,7 @@ private val keyInfo = listOf(
 )
 
 @Composable
-fun KeysPane(saved: Set<Credential>, onSave: (Credential, String?) -> Unit) {
+fun KeysPane(saved: Set<Credential>, onSave: (Credential, String?) -> Unit, onSetupFromPhone: () -> Unit) {
     var editing by rememberSaveable { mutableStateOf<Credential?>(null) }
 
     Pane(title = "API keys", subtitle = "Your own keys, encrypted on this device. They are never shown again after saving.") {
@@ -81,6 +82,14 @@ fun KeysPane(saved: Set<Credential>, onSave: (Credential, String?) -> Unit) {
                     onClick = { editing = info.credential },
                 )
             }
+        }
+        item(key = "phone-pairing") {
+            PreferenceItem(
+                title = "Set up from phone",
+                summary = "Scan a QR code to add keys over your local Wi-Fi.",
+                leading = { IconBadge(Icons.Rounded.QrCode2, MaterialTheme.colorScheme.tertiary) },
+                onClick = onSetupFromPhone,
+            )
         }
     }
 

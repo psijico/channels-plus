@@ -57,6 +57,8 @@ import app.channelsplus.ui.screens.KeysPane
 import app.channelsplus.ui.screens.HomeSetupPane
 import app.channelsplus.ui.screens.RowDetailPane
 import app.channelsplus.ui.screens.RowsPane
+import app.channelsplus.pairing.PhonePairingDialog
+import app.channelsplus.pairing.PhonePairingErrorDialog
 
 enum class Section(val title: String, val summary: String, val icon: ImageVector, val tint: Color) {
     Rows("Your rows", "Order and options for each row", Icons.Rounded.ViewAgenda, Color(0xFFD0BCFF)),
@@ -76,6 +78,8 @@ fun MainScreen(viewModel: MainViewModel) {
     val logos by viewModel.logos.collectAsStateWithLifecycle()
     val publishStatus by viewModel.publishStatus.collectAsStateWithLifecycle()
     val projectivyEnabled by viewModel.projectivyEnabled.collectAsStateWithLifecycle()
+    val phonePairing by viewModel.phonePairing.collectAsStateWithLifecycle()
+    val phonePairingError by viewModel.phonePairingError.collectAsStateWithLifecycle()
     val lifecycleOwner = LocalLifecycleOwner.current
     var section by rememberSaveable { mutableStateOf(Section.Rows) }
     var openRowId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -130,7 +134,11 @@ fun MainScreen(viewModel: MainViewModel) {
                             onAddToHomeScreen = viewModel::setupHomeScreen,
                         )
                         Section.Setup -> HomeSetupPane(projectivyEnabled, viewModel::openProjectivySettings)
-                        Section.Keys -> KeysPane(saved = savedKeys, onSave = viewModel::saveKey)
+                        Section.Keys -> KeysPane(
+                            saved = savedKeys,
+                            onSave = viewModel::saveKey,
+                            onSetupFromPhone = viewModel::startPhonePairing,
+                        )
                         Section.Cards -> CardsPane(
                             display = display,
                             onShowRatings = viewModel::setShowRatings,
@@ -141,6 +149,10 @@ fun MainScreen(viewModel: MainViewModel) {
                 }
             }
         }
+    }
+    phonePairing?.let { PhonePairingDialog(it, viewModel::stopPhonePairing) }
+    if (phonePairing == null && phonePairingError != null) {
+        PhonePairingErrorDialog(phonePairingError.orEmpty(), viewModel::stopPhonePairing)
     }
 }
 

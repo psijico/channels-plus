@@ -17,7 +17,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import app.channelsplus.catalog.RowDefinition
 import app.channelsplus.publish.PublishStatus
-import app.channelsplus.tmdb.TmdbCatalog
 import app.channelsplus.ui.RowBadge
 import java.text.DateFormat
 import java.util.Date
@@ -32,7 +31,7 @@ fun RowsPane(rows: List<RowDefinition>?, status: PublishStatus, onUpdateNow: () 
     val colors = MaterialTheme.colorScheme
     Pane(title = "Your rows", subtitle = "They appear on the home screen in this order, below Continue Watching.") {
         item {
-            val (_, summary) = statusText(status, rows.orEmpty())
+            val (_, summary) = statusText(status)
             PreferenceItem(
                 title = "Update now",
                 summary = summary,
@@ -60,18 +59,16 @@ fun RowsPane(rows: List<RowDefinition>?, status: PublishStatus, onUpdateNow: () 
     }
 }
 
-private fun statusText(status: PublishStatus, rows: List<RowDefinition>): Pair<String, String> {
-    val waiting = rows.count { TmdbCatalog.request(it.source, 1) == null }
-    val later = if (waiting > 0) " Search and Sports rows arrive in a later 2.0 build." else ""
+private fun statusText(status: PublishStatus): Pair<String, String> {
     return when (status.state) {
-        PublishStatus.State.NotYet -> "Not on the home screen yet" to "Publish the selected rows and arrange them in Projectivy.$later"
+        PublishStatus.State.NotYet -> "Not on the home screen yet" to "Publish the selected rows and arrange them in Projectivy."
         PublishStatus.State.NeedsKey -> "Add your TMDB key" to "Rows go on the home screen once a TMDB key is saved under API keys."
         PublishStatus.State.Publishing -> "Updating the home screen…" to "Publishing and arranging your selected rows."
         PublishStatus.State.Failed -> "Could not update the home screen" to "It tries again when the TV is online. Select to try now."
         PublishStatus.State.Done -> {
             val time = DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(status.finishedAt))
             val failed = if (status.failedRows > 0) " ${status.failedRows} could not load." else ""
-            "On your home screen" to "Updated at $time.$failed$later"
+            "On your home screen" to "Updated at $time.$failed"
         }
     }
 }
