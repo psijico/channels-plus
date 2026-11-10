@@ -6,8 +6,11 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
-// Release signing comes from git-ignored local.properties (RELEASE_* keys), never from the repo.
+// Release signing (RELEASE_* keys) comes from the key's own folder outside every worktree (D16),
+// or from git-ignored local.properties when that sets them. Never from the repo.
+val signingFile = File(System.getProperty("user.home"), ".config/stremio-channels-plus/release-signing.properties")
 val localProperties = Properties().apply {
+    signingFile.takeIf { it.exists() }?.inputStream()?.use(::load)
     rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use(::load)
 }
 fun local(key: String): String = localProperties.getProperty(key, "")
