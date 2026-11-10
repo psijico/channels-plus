@@ -226,6 +226,12 @@ class MainViewModel(
 
     val savedKeys: StateFlow<Set<Credential>> = credentials.saved
 
+    /** Null until settings load, so the welcome screen neither flashes past nor gets skipped. */
+    val welcomeSeen: StateFlow<Boolean?> = settings.welcomeSeen
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    fun finishWelcome() = launch { settings.markWelcomeSeen() }
+
     fun toggleRow(id: String) = launch { settings.toggleRow(id) }
     fun removeRow(id: String) = launch { settings.removeRow(id) }
     fun moveRow(id: String, by: Int) = launch { settings.moveRow(id, by) }

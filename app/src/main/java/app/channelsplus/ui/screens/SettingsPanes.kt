@@ -10,6 +10,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.AccessibilityNew
+import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.Policy
@@ -253,6 +254,7 @@ fun AboutPane(update: UpdateState, onUpdate: () -> Unit) {
     val (updateTitle, updateSummary) = updateText(update)
     val entries = listOf(
         Triple(Icons.Rounded.Tag, "Version", version),
+        Triple(Icons.Rounded.Code, "Developer", "Developed by psijico, 2026"),
         Triple(Icons.Rounded.Movie, "Titles and art", "This product uses the TMDB API but is not endorsed or certified by TMDB."),
         Triple(Icons.Rounded.StarRate, "Ratings", "Scores come from MDBList when you add a key."),
         Triple(Icons.Rounded.SportsScore, "Live sports", "Listings come from the Sports Streams addon, which you install in Stremio."),

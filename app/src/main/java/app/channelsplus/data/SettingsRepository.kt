@@ -42,6 +42,13 @@ class SettingsRepository(context: Context) {
         )
     }
 
+    /** Whether the viewer has been through the first-launch welcome. */
+    val welcomeSeen: Flow<Boolean> = store.data.map { it[WELCOME_SEEN] ?: false }
+
+    suspend fun markWelcomeSeen() {
+        store.edit { it[WELCOME_SEEN] = true }
+    }
+
     suspend fun toggleRow(id: String) = editRows { ids -> if (id in ids) ids - id else ids + id }
 
     suspend fun removeRow(id: String) = editRows { it - id }
@@ -71,6 +78,7 @@ class SettingsRepository(context: Context) {
     private companion object {
         val ROWS = stringPreferencesKey("rows")
         val SHOW_RATINGS = booleanPreferencesKey("show_ratings")
+        val WELCOME_SEEN = booleanPreferencesKey("welcome_seen")
         val CARD_STYLE = stringPreferencesKey("card_style")
     }
 }
