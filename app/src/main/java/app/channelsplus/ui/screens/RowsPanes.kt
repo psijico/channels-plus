@@ -28,17 +28,17 @@ import app.channelsplus.ui.components.SectionLabel
 import app.channelsplus.ui.components.groupShape
 
 @Composable
-fun RowsPane(rows: List<RowDefinition>?, status: PublishStatus, onRefresh: () -> Unit, onOpen: (String) -> Unit) {
+fun RowsPane(rows: List<RowDefinition>?, status: PublishStatus, onUpdateNow: () -> Unit, onOpen: (String) -> Unit) {
     val colors = MaterialTheme.colorScheme
     Pane(title = "Your rows", subtitle = "They appear on the home screen in this order, below Continue Watching.") {
         item {
-            val (title, summary) = statusText(status, rows.orEmpty())
+            val (_, summary) = statusText(status, rows.orEmpty())
             PreferenceItem(
-                title = title,
+                title = "Update now",
                 summary = summary,
                 shape = groupShape(0, 1),
                 leading = { IconBadge(Icons.Rounded.Refresh, colors.tertiary) },
-                onClick = onRefresh,
+                onClick = onUpdateNow,
             )
         }
         item { Spacer(Modifier.height(20.dp)) }
@@ -64,14 +64,14 @@ private fun statusText(status: PublishStatus, rows: List<RowDefinition>): Pair<S
     val waiting = rows.count { TmdbCatalog.request(it.source, 1) == null }
     val later = if (waiting > 0) " Search and Sports rows arrive in a later 2.0 build." else ""
     return when (status.state) {
-        PublishStatus.State.NotYet -> "Not on the home screen yet" to "Select to publish now.$later"
+        PublishStatus.State.NotYet -> "Not on the home screen yet" to "Publish the selected rows and arrange them in Projectivy.$later"
         PublishStatus.State.NeedsKey -> "Add your TMDB key" to "Rows go on the home screen once a TMDB key is saved under API keys."
-        PublishStatus.State.Publishing -> "Updating the home screen…" to "This takes a few seconds per row."
+        PublishStatus.State.Publishing -> "Updating the home screen…" to "Publishing and arranging your selected rows."
         PublishStatus.State.Failed -> "Could not update the home screen" to "It tries again when the TV is online. Select to try now."
         PublishStatus.State.Done -> {
             val time = DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(status.finishedAt))
             val failed = if (status.failedRows > 0) " ${status.failedRows} could not load." else ""
-            "On your home screen" to "Updated at $time. Select to update now.$failed$later"
+            "On your home screen" to "Updated at $time.$failed$later"
         }
     }
 }

@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AddCircle
+import androidx.compose.material.icons.rounded.AccessibilityNew
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Palette
@@ -27,6 +28,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -40,6 +42,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import app.channelsplus.R
 import app.channelsplus.ui.components.GroupGap
 import app.channelsplus.ui.components.IconBadge
@@ -49,12 +54,14 @@ import app.channelsplus.ui.screens.AboutPane
 import app.channelsplus.ui.screens.AddRowsPane
 import app.channelsplus.ui.screens.CardsPane
 import app.channelsplus.ui.screens.KeysPane
+import app.channelsplus.ui.screens.HomeSetupPane
 import app.channelsplus.ui.screens.RowDetailPane
 import app.channelsplus.ui.screens.RowsPane
 
 enum class Section(val title: String, val summary: String, val icon: ImageVector, val tint: Color) {
     Rows("Your rows", "Order and options for each row", Icons.Rounded.ViewAgenda, Color(0xFFD0BCFF)),
     Add("Add rows", "Movies, shows, services and genres", Icons.Rounded.AddCircle, Color(0xFFC4E7A3)),
+    Setup("Home screen setup", "Arrange rows in Projectivy", Icons.Rounded.AccessibilityNew, Color(0xFFB8C7D9)),
     Keys("API keys", "TMDB and MDBList", Icons.Rounded.Key, Color(0xFFFFB95A)),
     Cards("Cards", "Ratings and card shape", Icons.Rounded.Palette, Color(0xFFA8C7FA)),
     About("About", "Version and credits", Icons.Rounded.Info, Color(0xFFCAC4D0)),
@@ -68,10 +75,20 @@ fun MainScreen(viewModel: MainViewModel) {
     val savedKeys by viewModel.savedKeys.collectAsStateWithLifecycle()
     val logos by viewModel.logos.collectAsStateWithLifecycle()
     val publishStatus by viewModel.publishStatus.collectAsStateWithLifecycle()
+    val projectivyEnabled by viewModel.projectivyEnabled.collectAsStateWithLifecycle()
+    val lifecycleOwner = LocalLifecycleOwner.current
     var section by rememberSaveable { mutableStateOf(Section.Rows) }
     var openRowId by rememberSaveable { mutableStateOf<String?>(null) }
 
     BackHandler(enabled = openRowId != null) { openRowId = null }
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) viewModel.refreshProjectivyState()
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxSize()) {
         // 48dp x 27dp keeps everything inside a TV's title-safe area.
@@ -104,10 +121,15 @@ fun MainScreen(viewModel: MainViewModel) {
                                     onBack = { openRowId = null },
                                 )
                             } else {
-                                RowsPane(rows = currentRows, status = publishStatus, onRefresh = viewModel::publishNow, onOpen = { openRowId = it })
+                                RowsPane(rows = currentRows, status = publishStatus, onUpdateNow = viewModel::setupHomeScreen, onOpen = { openRowId = it })
                             }
                         }
-                        Section.Add -> AddRowsPane(pickedIds = currentRows.orEmpty().map { it.id }, onToggle = viewModel::toggleRow)
+                        Section.Add -> AddRowsPane(
+                            pickedIds = currentRows.orEmpty().map { it.id },
+                            onToggle = viewModel::toggleRow,
+                            onAddToHomeScreen = viewModel::setupHomeScreen,
+                        )
+                        Section.Setup -> HomeSetupPane(projectivyEnabled, viewModel::openProjectivySettings)
                         Section.Keys -> KeysPane(saved = savedKeys, onSave = viewModel::saveKey)
                         Section.Cards -> CardsPane(
                             display = display,

@@ -1,5 +1,8 @@
 package app.channelsplus.ui
 
+import android.content.Context
+import android.content.Intent
+import android.provider.Settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.viewModelScope
@@ -14,9 +17,11 @@ import app.channelsplus.data.CredentialStore
 import app.channelsplus.data.DisplaySettings
 import app.channelsplus.data.ServiceLogos
 import app.channelsplus.data.SettingsRepository
-import app.channelsplus.publish.PublishScheduler
 import app.channelsplus.publish.PublishStatus
 import app.channelsplus.publish.PublishStatusStore
+import app.channelsplus.publish.HomePublisher
+import app.channelsplus.setup.ProjectivySetupService
+import app.channelsplus.tmdb.TmdbCatalog
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
@@ -25,20 +30,62 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 class MainViewModel(
+    private val context: Context,
     private val settings: SettingsRepository,
     private val credentials: CredentialStore,
     serviceLogos: ServiceLogos,
     publishStatusStore: PublishStatusStore,
-    private val requestPublish: () -> Unit,
+    private val publisher: HomePublisher,
 ) : ViewModel() {
 
     val logos: StateFlow<Map<String, File>> = serviceLogos.files
     val publishStatus: StateFlow<PublishStatus> = publishStatusStore.status
 
-    fun publishNow() = requestPublish()
+    private val _projectivyEnabled = MutableStateFlow(ProjectivySetupService.isEnabled(context))
+    val projectivyEnabled = _projectivyEnabled.asStateFlow()
+
+    fun refreshProjectivyState() {
+        _projectivyEnabled.value = ProjectivySetupService.isEnabled(context)
+    }
+
+    fun openProjectivySettings() {
+        context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+
+    /** An explicit user action: publish first, then ask the service to arrange the rows. */
+    fun setupHomeScreen() {
+        viewModelScope.launch {
+            val selected = settings.rowIds.first().mapNotNull(Catalog::row)
+                .filter { TmdbCatalog.request(it.source, 1) != null }
+            if (Credential.Tmdb !in credentials.saved.value) {
+                publisher.publishAll()
+                return@launch
+            }
+            if (selected.isEmpty()) {
+                publisher.publishAll()
+                return@launch
+            }
+            if (!ProjectivySetupService.isReady(context)) {
+                openProjectivySettings()
+                return@launch
+            }
+            if (!ProjectivySetupService.showProgress(context, selected.size)) return@launch
+
+            val published = publisher.publishAll { title, success ->
+                ProjectivySetupService.reportPublishedRow(title, success)
+            }
+            if (!published || publishStatus.value.state == PublishStatus.State.NeedsKey ||
+                !ProjectivySetupService.start(selected.map(RowDefinition::title))) {
+                ProjectivySetupService.cancelProgress()
+            }
+        }
+    }
 
     init {
         // Logos need the viewer's TMDB key, so fetch them whenever one is saved.
@@ -79,9 +126,7 @@ class MainViewModel(
         val Factory = viewModelFactory {
             initializer {
                 val app = this[APPLICATION_KEY] as ChannelsPlusApp
-                MainViewModel(app.settings, app.credentials, app.serviceLogos, app.publishStatus) {
-                    PublishScheduler.publishSoon(app)
-                }
+                MainViewModel(app, app.settings, app.credentials, app.serviceLogos, app.publishStatus, app.publisher)
             }
         }
     }

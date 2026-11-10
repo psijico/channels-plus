@@ -9,10 +9,12 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material.icons.rounded.AccessibilityNew
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.Policy
 import androidx.compose.material.icons.rounded.SportsScore
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.StarRate
 import androidx.compose.material.icons.rounded.Tag
 import androidx.compose.material.icons.rounded.ViewCarousel
@@ -195,6 +197,35 @@ fun CardsPane(display: DisplaySettings, onShowRatings: (Boolean) -> Unit, onCard
                     onClick = { onCardStyle(style) },
                 )
             }
+        }
+    }
+}
+
+@Composable
+fun HomeSetupPane(enabled: Boolean, onOpenSettings: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Pane(title = "Home screen setup", subtitle = "Let Channels+ arrange its rows in Projectivy.") {
+        item {
+            PreferenceItem(
+                title = if (enabled) "Service is on" else "Service is off",
+                summary = if (enabled) {
+                    "It runs only when you choose Add to home screen or Update now."
+                } else {
+                    "Turn it on to let Channels+ change row visibility and order in Projectivy."
+                },
+                shape = groupShape(0, 1),
+                leading = { IconBadge(Icons.Rounded.Settings, colors.primary) },
+                onClick = onOpenSettings,
+            )
+        }
+        item { Spacer(Modifier.height(20.dp)) }
+        item {
+            PreferenceItem(
+                title = "Open accessibility settings",
+                summary = "Choose Channels+ Home screen setup, then turn it on.",
+                leading = { IconBadge(Icons.Rounded.AccessibilityNew, colors.tertiary) },
+                onClick = onOpenSettings,
+            )
         }
     }
 }

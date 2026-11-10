@@ -21,6 +21,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Button
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -52,7 +53,7 @@ private val TileShape = RoundedCornerShape(20.dp)
  * which is also their order on the home screen.
  */
 @Composable
-fun AddRowsPane(pickedIds: List<String>, onToggle: (String) -> Unit) {
+fun AddRowsPane(pickedIds: List<String>, onToggle: (String) -> Unit, onAddToHomeScreen: () -> Unit) {
     val order = remember(pickedIds) { pickedIds.withIndex().associate { (index, id) -> id to index + 1 } }
     LazyVerticalGrid(
         columns = GridCells.Fixed(3),
@@ -79,6 +80,15 @@ fun AddRowsPane(pickedIds: List<String>, onToggle: (String) -> Unit) {
             }
             items(groupRows, key = { it.id }) { row ->
                 RowTile(row = row, order = order[row.id], onClick = { onToggle(row.id) })
+            }
+        }
+        item(span = { GridItemSpan(maxLineSpan) }) {
+            Button(
+                onClick = onAddToHomeScreen,
+                enabled = pickedIds.isNotEmpty(),
+                modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+            ) {
+                Text("Add to home screen")
             }
         }
     }

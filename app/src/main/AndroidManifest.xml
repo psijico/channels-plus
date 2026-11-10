@@ -4,6 +4,10 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
+    <queries>
+        <package android:name="com.spocky.projengmenu" />
+    </queries>
+
     <uses-feature
         android:name="android.hardware.touchscreen"
         android:required="false" />
@@ -38,6 +42,22 @@
             android:exported="true"
             android:noHistory="true"
             android:theme="@style/Theme.ChannelsPlus.Invisible" />
+        <provider
+            android:name=".ratings.PosterProvider"
+            android:authorities="${applicationId}.posters"
+            android:exported="true" />
+        <service
+            android:name=".setup.ProjectivySetupService"
+            android:exported="true"
+            android:label="@string/projectivy_setup_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/projectivy_setup_service" />
+        </service>
     </application>
 
 </manifest>
