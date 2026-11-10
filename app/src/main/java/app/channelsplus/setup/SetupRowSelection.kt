@@ -7,10 +7,17 @@ internal object SetupRowSelection {
 
     data class Result(val published: List<String>, val skipped: List<String>)
 
-    fun resolve(selected: List<String>, outcomes: Map<String, Boolean>): Result = Result(
-        published = selected.filter { outcomes[it] == true },
-        skipped = selected.filter { outcomes[it] != true },
-    )
+    fun resolve(
+        selected: List<String>,
+        outcomes: Map<String, Boolean>,
+        fixedRows: List<String> = listOf("Search"),
+    ): Result {
+        val ordered = (fixedRows + selected).distinct()
+        return Result(
+            published = ordered.filter { outcomes[it] == true },
+            skipped = ordered.filter { outcomes[it] != true },
+        )
+    }
 
     fun unavailableMessage(
         projectivyInstalled: Boolean,

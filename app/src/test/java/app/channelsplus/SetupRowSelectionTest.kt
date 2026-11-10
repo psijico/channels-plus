@@ -14,11 +14,11 @@ class SetupRowSelectionTest {
 
     @Test fun onlyPublishedRowsAreArrangedAndPickOrderIsKept() {
         val result = SetupRowSelection.resolve(
-            selected = listOf("Popular Movies", "Netflix Movies", "Sports", "Search"),
+            selected = listOf("Popular Movies", "Netflix Movies", "Sports"),
             outcomes = mapOf("Popular Movies" to true, "Netflix Movies" to false, "Search" to true),
         )
 
-        assertEquals(listOf("Popular Movies", "Search"), result.published)
+        assertEquals(listOf("Search", "Popular Movies"), result.published)
         assertEquals(listOf("Netflix Movies", "Sports"), result.skipped)
     }
 

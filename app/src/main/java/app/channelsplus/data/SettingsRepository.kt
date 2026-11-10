@@ -66,7 +66,7 @@ class SettingsRepository(context: Context) {
     // Drops IDs a newer or older build no longer knows, so the list never points at nothing.
     private fun decodeIds(stored: String): List<String> =
         runCatching { json.decodeFromString<List<String>>(stored) }.getOrDefault(emptyList())
-            .filter { Catalog.row(it) != null }
+            .filter { it != "search" && Catalog.row(it) != null }
 
     private companion object {
         val ROWS = stringPreferencesKey("rows")

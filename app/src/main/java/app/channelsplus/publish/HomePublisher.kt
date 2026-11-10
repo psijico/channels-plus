@@ -39,7 +39,8 @@ class HomePublisher(
         }
 
     private suspend fun publishAllLocked(onRowFinished: (title: String, success: Boolean) -> Unit): Boolean {
-        val rows = settings.rowIds.first().mapNotNull(Catalog::row)
+        val search = Catalog.row("search")
+        val rows = listOfNotNull(search) + settings.rowIds.first().mapNotNull(Catalog::row).filter { it.id != search?.id }
         val display = settings.display.first()
         val style = display.cardStyle
         val publishable = rows.filter { row ->

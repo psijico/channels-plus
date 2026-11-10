@@ -128,15 +128,13 @@ class MainViewModel(
         viewModelScope.launch {
             val selected = settings.rowIds.first().mapNotNull(Catalog::row)
                 .filter {
-                    it.source == app.channelsplus.catalog.RowSource.Search ||
-                        it.source == app.channelsplus.catalog.RowSource.Sports ||
+                    it.source == app.channelsplus.catalog.RowSource.Sports ||
                         TmdbCatalog.request(it.source, 1) != null
                 }
             val projectivyInstalled = ProjectivySetupService.isInstalled(context)
             val serviceEnabled = projectivyInstalled && ProjectivySetupService.isEnabled(context)
             val serviceReady = serviceEnabled && ProjectivySetupService.isReady(context)
-            val canShowProgress = serviceReady && selected.isNotEmpty() &&
-                ProjectivySetupService.showProgress(context, selected.size)
+            val canShowProgress = serviceReady && ProjectivySetupService.showProgress(context, selected.size + 1)
             val outcomes = mutableMapOf<String, Boolean>()
             publisher.publishAll { title, success ->
                 outcomes[title] = success
@@ -150,11 +148,13 @@ class MainViewModel(
             }
 
             val selection = SetupRowSelection.resolve(selected.map(RowDefinition::title), outcomes)
+            val setupRows = selection.published
+            val skippedRows = selection.skipped
             when {
                 !projectivyInstalled -> {
                     Toast.makeText(
                         context,
-                        SetupRowSelection.unavailableMessage(false, false, false, selection.skipped),
+                        SetupRowSelection.unavailableMessage(false, false, false, skippedRows),
                         Toast.LENGTH_LONG,
                     ).show()
                     ProjectivySetupService.cancelProgress()
@@ -162,25 +162,25 @@ class MainViewModel(
                 !serviceReady -> {
                     Toast.makeText(
                         context,
-                        SetupRowSelection.unavailableMessage(true, serviceEnabled, false, selection.skipped),
+                        SetupRowSelection.unavailableMessage(true, serviceEnabled, false, skippedRows),
                         Toast.LENGTH_LONG,
                     ).show()
                     ProjectivySetupService.cancelProgress()
                 }
-                selection.published.isEmpty() -> {
+                setupRows.isEmpty() -> {
                     ProjectivySetupService.cancelProgress()
                     Toast.makeText(
                         context,
-                        if (selection.skipped.isEmpty()) "Choose at least one row before arranging your home screen."
-                        else "No rows were published. Could not publish: ${selection.skipped.joinToString(", ")}.",
+                        if (skippedRows.isEmpty()) "Choose at least one row before arranging your home screen."
+                        else "No rows were published. Could not publish: ${skippedRows.joinToString(", ")}.",
                         Toast.LENGTH_LONG,
                     ).show()
                 }
-                !ProjectivySetupService.start(selection.published, selection.skipped) -> {
+                !ProjectivySetupService.start(setupRows, skippedRows) -> {
                     ProjectivySetupService.cancelProgress()
                     Toast.makeText(
                         context,
-                        SetupRowSelection.unavailableMessage(true, serviceEnabled, false, selection.skipped),
+                        SetupRowSelection.unavailableMessage(true, serviceEnabled, false, skippedRows),
                         Toast.LENGTH_LONG,
                     ).show()
                 }

@@ -42,7 +42,7 @@ import app.channelsplus.ui.RowArt
 import app.channelsplus.ui.components.SectionLabel
 import app.channelsplus.ui.tileColor
 
-private val addOrder = listOf(RowGroup.MoviesAndTv, RowGroup.Tools, RowGroup.Sports, RowGroup.Services, RowGroup.Genres)
+private val addOrder = listOf(RowGroup.MoviesAndTv, RowGroup.Sports, RowGroup.Services, RowGroup.Genres)
 
 // The 1.x "picked" green, used for the outline and the order number.
 private val PickedGreen = Color(0xFF2EBD6B)

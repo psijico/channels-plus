@@ -145,5 +145,5 @@ object Catalog {
     fun service(key: String): StreamingService? = services.firstOrNull { it.key == key }
 
     /** First-run picks. Sports stays off until the viewer turns it on. */
-    val defaultRowIds = listOf("search", "movie.popular", "tv.popular", "movie.trending.week", "tv.trending.week")
+    val defaultRowIds = listOf("movie.popular", "tv.popular", "movie.trending.week", "tv.trending.week")
 }
