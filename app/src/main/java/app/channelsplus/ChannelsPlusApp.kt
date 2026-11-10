@@ -46,7 +46,7 @@ class ChannelsPlusApp : Application() {
         tmdb = TmdbClient { credentials.get(Credential.Tmdb) }
         serviceLogos = ServiceLogos(this, tmdb)
         publishStatus = PublishStatusStore(this)
-        publisher = HomePublisher(this, settings, credentials, tmdb, HomeChannels(this), publishStatus)
+        publisher = HomePublisher(this, settings, credentials, tmdb, HomeChannels(this), publishStatus, serviceLogos)
 
         updater = AppUpdater(this)
 
