@@ -336,6 +336,10 @@ class ProjectivySetupService : AccessibilityService() {
 
         fun isReady(context: Context): Boolean = isEnabled(context) && instance != null
 
+        fun isInstalled(context: Context): Boolean = runCatching {
+            context.packageManager.getApplicationInfo(PROJECTIVY, 0)
+        }.isSuccess
+
         /** Returns false unless the user has enabled this service and Android has connected it. */
         fun showProgress(context: Context, rows: Int): Boolean {
             if (!isReady(context)) return false

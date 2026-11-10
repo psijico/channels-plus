@@ -5,6 +5,7 @@ import android.content.Intent
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
+import android.widget.Toast
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.viewModelScope
@@ -27,6 +28,7 @@ import app.channelsplus.pairing.PairingPresentation
 import app.channelsplus.pairing.PairingQrCode
 import app.channelsplus.pairing.PhonePairingCredentials
 import app.channelsplus.setup.ProjectivySetupService
+import app.channelsplus.setup.SetupRowSelection
 import app.channelsplus.tmdb.TmdbCatalog
 import java.io.File
 import kotlinx.coroutines.Dispatchers
@@ -55,6 +57,8 @@ class MainViewModel(
 
     private val _projectivyEnabled = MutableStateFlow(ProjectivySetupService.isEnabled(context))
     val projectivyEnabled = _projectivyEnabled.asStateFlow()
+    private val _projectivyInstalled = MutableStateFlow(ProjectivySetupService.isInstalled(context))
+    val projectivyInstalled = _projectivyInstalled.asStateFlow()
     private val _phonePairing = MutableStateFlow<PairingPresentation?>(null)
     val phonePairing = _phonePairing.asStateFlow()
     private val _phonePairingError = MutableStateFlow<String?>(null)
@@ -112,6 +116,7 @@ class MainViewModel(
 
     fun refreshProjectivyState() {
         _projectivyEnabled.value = ProjectivySetupService.isEnabled(context)
+        _projectivyInstalled.value = ProjectivySetupService.isInstalled(context)
     }
 
     fun openProjectivySettings() {
@@ -127,26 +132,49 @@ class MainViewModel(
                         it.source == app.channelsplus.catalog.RowSource.Sports ||
                         TmdbCatalog.request(it.source, 1) != null
                 }
-            if (Credential.Tmdb !in credentials.saved.value) {
-                publisher.publishAll()
-                return@launch
+            val projectivyInstalled = ProjectivySetupService.isInstalled(context)
+            val serviceReady = projectivyInstalled && ProjectivySetupService.isReady(context)
+            val canShowProgress = serviceReady && selected.isNotEmpty() &&
+                ProjectivySetupService.showProgress(context, selected.size)
+            publisher.publishAll { title, success ->
+                if (canShowProgress) ProjectivySetupService.reportPublishedRow(title, success)
             }
-            if (selected.isEmpty()) {
-                publisher.publishAll()
-                return@launch
-            }
-            if (!ProjectivySetupService.isReady(context)) {
-                openProjectivySettings()
-                return@launch
-            }
-            if (!ProjectivySetupService.showProgress(context, selected.size)) return@launch
 
-            val published = publisher.publishAll { title, success ->
-                ProjectivySetupService.reportPublishedRow(title, success)
-            }
-            if (!published || publishStatus.value.state == PublishStatus.State.NeedsKey ||
-                !ProjectivySetupService.start(selected.map(RowDefinition::title))) {
+            if (publishStatus.value.state == PublishStatus.State.NeedsKey) {
                 ProjectivySetupService.cancelProgress()
+                Toast.makeText(context, "Add your TMDB API key before publishing rows.", Toast.LENGTH_LONG).show()
+                return@launch
+            }
+
+            when {
+                !projectivyInstalled -> {
+                    Toast.makeText(
+                        context,
+                        SetupRowSelection.unavailableMessage(false, false, emptyList()),
+                        Toast.LENGTH_LONG,
+                    ).show()
+                    ProjectivySetupService.cancelProgress()
+                }
+                !serviceReady -> {
+                    Toast.makeText(
+                        context,
+                        SetupRowSelection.unavailableMessage(true, false, emptyList()),
+                        Toast.LENGTH_LONG,
+                    ).show()
+                    ProjectivySetupService.cancelProgress()
+                }
+                selected.isEmpty() -> {
+                    ProjectivySetupService.cancelProgress()
+                    Toast.makeText(context, "Choose at least one row before arranging your home screen.", Toast.LENGTH_LONG).show()
+                }
+                !ProjectivySetupService.start(selected.map(RowDefinition::title)) -> {
+                    ProjectivySetupService.cancelProgress()
+                    Toast.makeText(
+                        context,
+                        SetupRowSelection.unavailableMessage(true, false, emptyList()),
+                        Toast.LENGTH_LONG,
+                    ).show()
+                }
             }
         }
     }
