@@ -28,7 +28,7 @@ internal class LocalPairingServer(
     private val onExpired: (() -> Unit)? = null
 ) {
     companion object {
-        private const val TAG = "StremioChannels"
+        private const val TAG = "ChannelsPlus"
         private const val MAX_HEADER_BYTES = 8192
         private const val MAX_BODY_BYTES = 16384
         private const val SOCKET_READ_TIMEOUT_MS = 5000
@@ -351,7 +351,7 @@ internal class LocalPairingServer(
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Stremio Channels+ Setup</title>
+<title>Channels+ for Stremio Setup</title>
 <style>
 * { box-sizing: border-box; margin: 0; padding: 0; }
 body {

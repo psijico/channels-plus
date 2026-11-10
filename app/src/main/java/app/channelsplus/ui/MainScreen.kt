@@ -29,6 +29,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -59,6 +60,7 @@ import app.channelsplus.ui.screens.RowDetailPane
 import app.channelsplus.ui.screens.RowsPane
 import app.channelsplus.pairing.PhonePairingDialog
 import app.channelsplus.pairing.PhonePairingErrorDialog
+import app.channelsplus.setup.SetupRowSelection
 
 enum class Section(val title: String, val summary: String, val icon: ImageVector, val tint: Color) {
     Rows("Your rows", "Order and options for each row", Icons.Rounded.ViewAgenda, Color(0xFFD0BCFF)),
@@ -78,11 +80,16 @@ fun MainScreen(viewModel: MainViewModel) {
     val logos by viewModel.logos.collectAsStateWithLifecycle()
     val publishStatus by viewModel.publishStatus.collectAsStateWithLifecycle()
     val projectivyEnabled by viewModel.projectivyEnabled.collectAsStateWithLifecycle()
+    val projectivyInstalled by viewModel.projectivyInstalled.collectAsStateWithLifecycle()
     val phonePairing by viewModel.phonePairing.collectAsStateWithLifecycle()
     val phonePairingError by viewModel.phonePairingError.collectAsStateWithLifecycle()
     val lifecycleOwner = LocalLifecycleOwner.current
     var section by rememberSaveable { mutableStateOf(Section.Rows) }
     var openRowId by rememberSaveable { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(projectivyInstalled) {
+        if (!projectivyInstalled && section == Section.Setup) section = Section.Rows
+    }
 
     BackHandler(enabled = openRowId != null) { openRowId = null }
 
@@ -99,6 +106,7 @@ fun MainScreen(viewModel: MainViewModel) {
         Row(Modifier.fillMaxSize().padding(horizontal = 48.dp, vertical = 27.dp)) {
             NavigationPane(
                 current = section,
+                projectivyInstalled = projectivyInstalled,
                 onSelect = {
                     if (it != section) openRowId = null
                     section = it
@@ -133,7 +141,11 @@ fun MainScreen(viewModel: MainViewModel) {
                             onToggle = viewModel::toggleRow,
                             onAddToHomeScreen = viewModel::setupHomeScreen,
                         )
-                        Section.Setup -> HomeSetupPane(projectivyEnabled, viewModel::openProjectivySettings)
+                        Section.Setup -> if (projectivyInstalled) {
+                            HomeSetupPane(projectivyEnabled, viewModel::openProjectivySettings)
+                        } else {
+                            RowsPane(rows = currentRows, status = publishStatus, onUpdateNow = viewModel::setupHomeScreen, onOpen = { openRowId = it })
+                        }
                         Section.Keys -> KeysPane(
                             saved = savedKeys,
                             onSave = viewModel::saveKey,
@@ -157,8 +169,13 @@ fun MainScreen(viewModel: MainViewModel) {
 }
 
 @Composable
-private fun NavigationPane(current: Section, onSelect: (Section) -> Unit, modifier: Modifier = Modifier) {
-    val sections = Section.entries
+private fun NavigationPane(
+    current: Section,
+    projectivyInstalled: Boolean,
+    onSelect: (Section) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val sections = SetupRowSelection.visibleSections(Section.entries, Section.Setup, projectivyInstalled)
     LazyColumn(
         // Coming back with Left lands on the open section, not whichever item happens to be nearest.
         modifier = modifier.focusRestorer(),

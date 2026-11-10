@@ -5,6 +5,13 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class SetupRowSelectionTest {
+    @Test fun setupSectionIsHiddenWithoutProjectivy() {
+        val allSections = listOf("Rows", "Add", "Setup", "Keys")
+
+        assertEquals(listOf("Rows", "Add", "Keys"), SetupRowSelection.visibleSections(allSections, "Setup", false))
+        assertEquals(allSections, SetupRowSelection.visibleSections(allSections, "Setup", true))
+    }
+
     @Test fun onlyPublishedRowsAreArrangedAndPickOrderIsKept() {
         val result = SetupRowSelection.resolve(
             selected = listOf("Popular Movies", "Netflix Movies", "Sports", "Search"),
