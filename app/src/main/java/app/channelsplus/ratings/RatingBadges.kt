@@ -7,13 +7,13 @@ enum class BadgeIcon { Imdb, Tomato, Splat, Popcorn, SpilledPopcorn }
 
 data class Badge(val icon: BadgeIcon, val value: String)
 
-/** Bar: a band across the bottom of a poster. Corner: icons over soft shading, for full-screen backdrops. */
-enum class RatingsLayout { Bar, Corner }
+/** Bar: a band across the bottom of a poster. Backdrop: a see-through banner with the title's logo above it. */
+enum class RatingsLayout { Bar, Backdrop }
 
 /** Turns MDBList scores into what a card shows. Only real, positive scores appear; nothing is guessed. */
 object RatingBadges {
     // Bump when the poster drawing changes, so launchers fetch the new image.
-    private const val STYLE_VERSION = 4
+    private const val STYLE_VERSION = 5
     // Rotten Tomatoes' own cutoff between fresh and rotten, for critics and audience alike.
     private const val FRESH_PERCENT = 60.0
     private val SAFE_NAME = Regex("[a-z]+-\\d+-[0-9a-f]+\\.jpg")
@@ -31,10 +31,10 @@ object RatingBadges {
         audience(ratings)?.let { add("Aud ${it.toInt()}%") }
     }.takeIf { it.isNotEmpty() }?.joinToString(" · ")
 
-    /** How a card style draws scores; Google TV keeps its corner layout available for a logo-only image. */
+    /** How a card style draws scores; Google TV keeps its backdrop layout available for a logo-only image. */
     fun layoutFor(style: CardStyle, showRatings: Boolean): RatingsLayout? = when {
         // Google TV art can carry a title logo even when ratings are off.
-        style == CardStyle.GoogleTv -> RatingsLayout.Corner
+        style == CardStyle.GoogleTv -> RatingsLayout.Backdrop
         !showRatings -> null
         else -> RatingsLayout.Bar
     }

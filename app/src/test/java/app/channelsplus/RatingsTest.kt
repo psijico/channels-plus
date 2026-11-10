@@ -73,10 +73,10 @@ class RatingsTest {
 
     @Test
     fun cardStylesKeepGoogleTvAvailableForLogoOnlyArt() {
-        assertEquals(RatingsLayout.Corner, RatingBadges.layoutFor(CardStyle.GoogleTv, showRatings = true))
+        assertEquals(RatingsLayout.Backdrop, RatingBadges.layoutFor(CardStyle.GoogleTv, showRatings = true))
         assertEquals(RatingsLayout.Bar, RatingBadges.layoutFor(CardStyle.Poster, showRatings = true))
         assertEquals(RatingsLayout.Bar, RatingBadges.layoutFor(CardStyle.Landscape, showRatings = true))
-        assertEquals(RatingsLayout.Corner, RatingBadges.layoutFor(CardStyle.GoogleTv, showRatings = false))
+        assertEquals(RatingsLayout.Backdrop, RatingBadges.layoutFor(CardStyle.GoogleTv, showRatings = false))
         assertNull(RatingBadges.layoutFor(CardStyle.Poster, showRatings = false))
         assertNull(RatingBadges.layoutFor(CardStyle.Landscape, showRatings = false))
     }
@@ -85,8 +85,8 @@ class RatingsTest {
     fun posterNamesDifferByLayoutAndStaySafeForTheProvider() {
         val ratings = listOf(Rating("imdb", 8.4))
         val bar = RatingBadges.posterFileName("movie", 155, "https://image.example/a.jpg", ratings, RatingsLayout.Bar)
-        val corner = RatingBadges.posterFileName("movie", 155, "https://image.example/a.jpg", ratings, RatingsLayout.Corner)
-        val logo = RatingBadges.posterFileName("movie", 155, "https://image.example/a.jpg", ratings, RatingsLayout.Corner, "/logo.png")
+        val corner = RatingBadges.posterFileName("movie", 155, "https://image.example/a.jpg", ratings, RatingsLayout.Backdrop)
+        val logo = RatingBadges.posterFileName("movie", 155, "https://image.example/a.jpg", ratings, RatingsLayout.Backdrop, "/logo.png")
         assertTrue(bar != corner)
         assertTrue(corner != logo)
         assertTrue(RatingBadges.isSafeFileName(bar))

@@ -102,7 +102,7 @@ class RatingsPosters private constructor(
             try {
                 when (layout) {
                     RatingsLayout.Bar -> drawBadges(poster, badges)
-                    RatingsLayout.Corner -> drawCornerBadges(poster, badges, logoPath)
+                    RatingsLayout.Backdrop -> drawBackdropBadges(poster, badges, logoPath)
                 }
                 temp.outputStream().use { fileStream ->
                     val available = (MAX_DIRECTORY_BYTES - directoryBytes).coerceAtLeast(0)
@@ -167,77 +167,50 @@ class RatingsPosters private constructor(
     }
 
     /**
-     * Icons and scores in a frosted pill in the top-left corner, over a soft scrim that fades into the
-     * photo. That corner stays visible when the launcher fills the screen with this image: its cards
-     * and title cover the bottom, and its clock sits top-right.
+     * A see-through banner of icons and scores along the bottom, with the title's logo stacked above
+     * it on the left. Without scores, the logo sits alone in that corner.
      */
-    private fun drawCornerBadges(backdrop: Bitmap, badges: List<Badge>, logoPath: String?) {
-        if (badges.isEmpty()) {
-            val canvas = Canvas(backdrop)
-            shadeUnderLauncherText(backdrop, canvas)
-            drawTitleLogo(backdrop, logoPath)
-            return
-        }
+    private fun drawBackdropBadges(backdrop: Bitmap, badges: List<Badge>, logoPath: String?) {
         val width = backdrop.width.toFloat()
         val height = backdrop.height.toFloat()
         val margin = width * 0.035f
+        val canvas = Canvas(backdrop)
+        shadeUnderLauncherText(backdrop, canvas)
+        if (badges.isEmpty()) {
+            drawTitleLogo(backdrop, logoPath, bottom = height - margin)
+            return
+        }
         val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.WHITE
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-            // Small: this image is also the launcher's full-screen background, where it is shown much larger.
-            textSize = width * 0.019f
+            textSize = width * 0.02f
             letterSpacing = 0.02f
         }
-        fun iconSize() = text.textSize * 1.05f
+        fun iconSize() = text.textSize * 1.1f
         fun valueOffset(badge: Badge) = RatingIcons.width(badge.icon, iconSize()) + text.textSize * 0.35f
-        fun gap() = text.textSize * 1.5f
+        fun gap() = text.textSize * 1.6f
         fun rowWidth() = badges.sumOf { (valueOffset(it) + text.measureText(it.value)).toDouble() }.toFloat() + gap() * (badges.size - 1)
 
-        val availableWidth = width * 0.32f
+        // Sized before any shrinking, so the banner is the same height on every card in a row.
+        val bandHeight = text.textSize * 2.8f
+        val availableWidth = width - margin * 2
         if (rowWidth() > availableWidth) text.textSize *= availableWidth / rowWidth()
         text.setShadowLayer(text.textSize * 0.15f, 0f, text.textSize * 0.04f, Color.argb(120, 0, 0, 0))
 
-        val canvas = Canvas(backdrop)
-        shadeUnderLauncherText(backdrop, canvas)
-        // A gentle scrim across the top and a deeper one in the corner, so the pill sits on calm ground.
-        canvas.drawRect(0f, 0f, width, height * 0.34f, Paint().apply {
-            shader = LinearGradient(0f, 0f, 0f, height * 0.34f, Color.argb(95, 0, 0, 0), Color.TRANSPARENT, Shader.TileMode.CLAMP)
+        val bandTop = height - bandHeight
+        val feather = bandHeight * 0.6f
+        canvas.drawRect(0f, bandTop - feather, width, bandTop, Paint().apply {
+            shader = LinearGradient(0f, bandTop - feather, 0f, bandTop, Color.TRANSPARENT, Color.argb(BANNER_ALPHA, 0, 0, 0), Shader.TileMode.CLAMP)
         })
-        val glow = width * 0.38f
-        canvas.drawRect(0f, 0f, glow, glow, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            shader = RadialGradient(
-                0f, 0f, glow,
-                intArrayOf(Color.argb(110, 0, 0, 0), Color.argb(45, 0, 0, 0), Color.TRANSPARENT),
-                floatArrayOf(0f, 0.5f, 1f),
-                Shader.TileMode.CLAMP,
-            )
-        })
-
-        val padX = text.textSize * 0.8f
-        val padY = text.textSize * 0.5f
-        val pill = RectF(margin, margin, margin + rowWidth() + padX * 2, margin + iconSize() + padY * 2)
-        val corner = pill.height() / 2f
-        // Frosted glass: a translucent fill with a soft drop shadow, a sheen on the top half and a hairline edge.
-        canvas.drawRoundRect(pill, corner, corner, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.argb(115, 18, 18, 24)
-            setShadowLayer(pill.height() * 0.4f, 0f, pill.height() * 0.08f, Color.argb(80, 0, 0, 0))
-        })
-        canvas.drawRoundRect(pill, corner, corner, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            shader = LinearGradient(0f, pill.top, 0f, pill.centerY(), Color.argb(34, 255, 255, 255), Color.TRANSPARENT, Shader.TileMode.CLAMP)
-        })
-        canvas.drawRoundRect(pill, corner, corner, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE
-            strokeWidth = maxOf(1f, pill.height() * 0.025f)
-            color = Color.argb(60, 255, 255, 255)
-        })
+        canvas.drawRect(0f, bandTop, width, height, Paint().apply { color = Color.argb(BANNER_ALPHA, 0, 0, 0) })
 
         val divider = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.argb(70, 255, 255, 255)
             strokeWidth = maxOf(1f, text.textSize * 0.06f)
         }
-        val centerY = pill.centerY()
+        val centerY = bandTop + bandHeight / 2f
         val baseline = centerY - (text.descent() + text.ascent()) / 2f
-        var x = pill.left + padX
+        var x = margin
         badges.forEachIndexed { index, badge ->
             if (index > 0) {
                 val lineX = x - gap() / 2f
@@ -247,10 +220,11 @@ class RatingsPosters private constructor(
             canvas.drawText(badge.value, x + valueOffset(badge), baseline, text)
             x += valueOffset(badge) + text.measureText(badge.value) + gap()
         }
-        drawTitleLogo(backdrop, logoPath)
+        drawTitleLogo(backdrop, logoPath, bottom = bandTop - margin * 0.4f)
     }
 
-    private fun drawTitleLogo(backdrop: Bitmap, logoPath: String?) {
+    /** The title's logo on the left, its lower edge at [bottom]. */
+    private fun drawTitleLogo(backdrop: Bitmap, logoPath: String?, bottom: Float) {
         if (logoPath == null || !LOGO_PATH.matches(logoPath) || ".." in logoPath) return
         val logo = runCatching { downloadBitmap("${TmdbClient.IMAGE_BASE_URL}/w500$logoPath") }
             .onFailure { Log.w(TAG, "Title logo download failed: ${it.javaClass.simpleName}") }
@@ -265,7 +239,7 @@ class RatingsPosters private constructor(
             val logoWidth = logo.width * scale
             val logoHeight = logo.height * scale
             val margin = width * 0.035f
-            val destination = RectF(margin, height - margin - logoHeight, margin + logoWidth, height - margin)
+            val destination = RectF(margin, bottom - logoHeight, margin + logoWidth, bottom)
             val alpha = runCatching { logo.extractAlpha() }.getOrNull()
             if (alpha != null) {
                 val shadow = RectF(destination).apply { offset(0f, logoHeight * 0.025f) }
@@ -335,6 +309,8 @@ class RatingsPosters private constructor(
         private const val CONNECT_TIMEOUT_MS = 10_000
         private const val READ_TIMEOUT_MS = 15_000
         private const val JPEG_QUALITY = 85
+        // The Google TV banner's shade: dark enough for white scores, light enough to see the photo through.
+        private const val BANNER_ALPHA = 150
         private val LOGO_PATH = Regex("/[A-Za-z0-9_./-]+\\.(?:png|jpe?g|webp)", RegexOption.IGNORE_CASE)
         private const val TEXT_SAMPLES = 12
         private const val TEXT_AREA_WIDTH = 0.6f
