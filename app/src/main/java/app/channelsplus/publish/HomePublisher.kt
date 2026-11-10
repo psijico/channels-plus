@@ -8,6 +8,7 @@ import app.channelsplus.catalog.RowSource
 import app.channelsplus.catalog.mediaType
 import app.channelsplus.data.Credential
 import app.channelsplus.data.CredentialStore
+import app.channelsplus.data.ServiceLogos
 import app.channelsplus.data.SettingsRepository
 import app.channelsplus.ratings.RatingsPosters
 import app.channelsplus.sports.SportsCatalogClient
@@ -32,6 +33,7 @@ class HomePublisher(
     private val tmdb: TmdbClient,
     private val channels: HomeChannels,
     private val status: PublishStatusStore,
+    private val serviceLogos: ServiceLogos,
 ) {
     private val context = context.applicationContext
     private val publishMutex = Mutex()
@@ -57,6 +59,9 @@ class HomePublisher(
             return true
         }
         status.set(status.status.value.copy(state = PublishStatus.State.Publishing))
+        // Projectivy keeps the logo a row had when it first appeared, so a service row created before
+        // its logo arrives would show the plain tile for good. Fetch any missing logos first.
+        serviceLogos.downloadMissing()
 
         val ratings = RatingsPosters.create(context, { credentials.get(Credential.MdbList) }, display.showRatings)
         val metadataCache = TmdbCardMetadataCache(File(context.noBackupFilesDir, "tmdb_card_metadata.json")).apply { load() }
