@@ -133,7 +133,8 @@ class MainViewModel(
                         TmdbCatalog.request(it.source, 1) != null
                 }
             val projectivyInstalled = ProjectivySetupService.isInstalled(context)
-            val serviceReady = projectivyInstalled && ProjectivySetupService.isReady(context)
+            val serviceEnabled = projectivyInstalled && ProjectivySetupService.isEnabled(context)
+            val serviceReady = serviceEnabled && ProjectivySetupService.isReady(context)
             val canShowProgress = serviceReady && selected.isNotEmpty() &&
                 ProjectivySetupService.showProgress(context, selected.size)
             val outcomes = mutableMapOf<String, Boolean>()
@@ -153,7 +154,7 @@ class MainViewModel(
                 !projectivyInstalled -> {
                     Toast.makeText(
                         context,
-                        SetupRowSelection.unavailableMessage(false, false, selection.skipped),
+                        SetupRowSelection.unavailableMessage(false, false, false, selection.skipped),
                         Toast.LENGTH_LONG,
                     ).show()
                     ProjectivySetupService.cancelProgress()
@@ -161,7 +162,7 @@ class MainViewModel(
                 !serviceReady -> {
                     Toast.makeText(
                         context,
-                        SetupRowSelection.unavailableMessage(true, false, selection.skipped),
+                        SetupRowSelection.unavailableMessage(true, serviceEnabled, false, selection.skipped),
                         Toast.LENGTH_LONG,
                     ).show()
                     ProjectivySetupService.cancelProgress()
@@ -179,7 +180,7 @@ class MainViewModel(
                     ProjectivySetupService.cancelProgress()
                     Toast.makeText(
                         context,
-                        SetupRowSelection.unavailableMessage(true, false, selection.skipped),
+                        SetupRowSelection.unavailableMessage(true, serviceEnabled, false, selection.skipped),
                         Toast.LENGTH_LONG,
                     ).show()
                 }

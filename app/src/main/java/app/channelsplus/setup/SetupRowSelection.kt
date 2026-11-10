@@ -12,12 +12,19 @@ internal object SetupRowSelection {
         skipped = selected.filter { outcomes[it] != true },
     )
 
-    fun unavailableMessage(projectivyInstalled: Boolean, serviceReady: Boolean, skipped: List<String>): String = buildString {
+    fun unavailableMessage(
+        projectivyInstalled: Boolean,
+        serviceEnabled: Boolean,
+        serviceReady: Boolean,
+        skipped: List<String>,
+    ): String = buildString {
         append("Publishing finished. ")
         if (!projectivyInstalled) {
             append("Projectivy is not installed, so Channels+ skipped Projectivy arrangement.")
+        } else if (!serviceEnabled) {
+            append("Turn on Channels+ Home screen setup in Accessibility settings to arrange rows in Projectivy later.")
         } else if (!serviceReady) {
-            append("Turn on Channels+ Home screen setup in Accessibility settings to arrange rows in Projectivy.")
+            append("Channels+ Home screen setup is enabled but not connected. Reopen Channels+ or toggle the service off and on, then choose Update now.")
         }
         if (skipped.isNotEmpty()) append(" Could not publish: ${skipped.joinToString(", ")}.")
     }
