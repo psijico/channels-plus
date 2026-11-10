@@ -58,6 +58,8 @@ import app.channelsplus.ui.screens.KeysPane
 import app.channelsplus.ui.screens.HomeSetupPane
 import app.channelsplus.ui.screens.RowDetailPane
 import app.channelsplus.ui.screens.RowsPane
+import app.channelsplus.ui.screens.WelcomeScreen
+import app.channelsplus.data.Credential
 import app.channelsplus.pairing.PhonePairingDialog
 import app.channelsplus.pairing.PhonePairingErrorDialog
 import app.channelsplus.setup.SetupRowSelection
@@ -84,6 +86,7 @@ fun MainScreen(viewModel: MainViewModel) {
     val phonePairing by viewModel.phonePairing.collectAsStateWithLifecycle()
     val phonePairingError by viewModel.phonePairingError.collectAsStateWithLifecycle()
     val update by viewModel.update.collectAsStateWithLifecycle()
+    val welcomeSeen by viewModel.welcomeSeen.collectAsStateWithLifecycle()
     val lifecycleOwner = LocalLifecycleOwner.current
     var section by rememberSaveable { mutableStateOf(Section.Rows) }
     var openRowId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -100,6 +103,24 @@ fun MainScreen(viewModel: MainViewModel) {
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    if (welcomeSeen != true) {
+        Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxSize()) {
+            if (welcomeSeen == false) {
+                WelcomeScreen(
+                    projectivyInstalled = projectivyInstalled,
+                    serviceEnabled = projectivyEnabled,
+                    onOpenAccessibility = viewModel::openProjectivySettings,
+                    onDone = {
+                        // Without a TMDB key nothing can be published, so that is the next stop.
+                        section = if (Credential.Tmdb in savedKeys) Section.Rows else Section.Keys
+                        viewModel.finishWelcome()
+                    },
+                )
+            }
+        }
+        return
     }
 
     Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxSize()) {
