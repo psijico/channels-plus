@@ -26,6 +26,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -33,6 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
@@ -64,6 +66,7 @@ fun MainScreen(viewModel: MainViewModel) {
     val rows by viewModel.rows.collectAsStateWithLifecycle()
     val display by viewModel.display.collectAsStateWithLifecycle()
     val savedKeys by viewModel.savedKeys.collectAsStateWithLifecycle()
+    val logos by viewModel.logos.collectAsStateWithLifecycle()
     var section by rememberSaveable { mutableStateOf(Section.Rows) }
     var openRowId by rememberSaveable { mutableStateOf<String?>(null) }
 
@@ -83,33 +86,35 @@ fun MainScreen(viewModel: MainViewModel) {
             Spacer(Modifier.width(36.dp))
             Box(Modifier.weight(1f).fillMaxHeight()) {
                 val currentRows = rows
-                when (section) {
-                    Section.Rows -> {
-                        val open = openRowId?.let { id -> currentRows?.indexOfFirst { it.id == id } }?.takeIf { it >= 0 }
-                        if (open != null && currentRows != null) {
-                            RowDetailPane(
-                                row = currentRows[open],
-                                position = open,
-                                count = currentRows.size,
-                                onMove = { by -> viewModel.moveRow(currentRows[open].id, by) },
-                                onRemove = {
-                                    viewModel.removeRow(currentRows[open].id)
-                                    openRowId = null
-                                },
-                                onBack = { openRowId = null },
-                            )
-                        } else {
-                            RowsPane(rows = currentRows, onOpen = { openRowId = it })
+                CompositionLocalProvider(LocalServiceLogos provides logos) {
+                    when (section) {
+                        Section.Rows -> {
+                            val open = openRowId?.let { id -> currentRows?.indexOfFirst { it.id == id } }?.takeIf { it >= 0 }
+                            if (open != null && currentRows != null) {
+                                RowDetailPane(
+                                    row = currentRows[open],
+                                    position = open,
+                                    count = currentRows.size,
+                                    onMove = { by -> viewModel.moveRow(currentRows[open].id, by) },
+                                    onRemove = {
+                                        viewModel.removeRow(currentRows[open].id)
+                                        openRowId = null
+                                    },
+                                    onBack = { openRowId = null },
+                                )
+                            } else {
+                                RowsPane(rows = currentRows, onOpen = { openRowId = it })
+                            }
                         }
+                        Section.Add -> AddRowsPane(selectedIds = currentRows.orEmpty().map { it.id }.toSet(), onToggle = viewModel::toggleRow)
+                        Section.Keys -> KeysPane(saved = savedKeys, onSave = viewModel::saveKey)
+                        Section.Cards -> CardsPane(
+                            display = display,
+                            onShowRatings = viewModel::setShowRatings,
+                            onCardStyle = viewModel::setCardStyle,
+                        )
+                        Section.About -> AboutPane()
                     }
-                    Section.Add -> AddRowsPane(selectedIds = currentRows.orEmpty().map { it.id }.toSet(), onToggle = viewModel::toggleRow)
-                    Section.Keys -> KeysPane(saved = savedKeys, onSave = viewModel::saveKey)
-                    Section.Cards -> CardsPane(
-                        display = display,
-                        onShowRatings = viewModel::setShowRatings,
-                        onCardStyle = viewModel::setCardStyle,
-                    )
-                    Section.About -> AboutPane()
                 }
             }
         }
@@ -120,7 +125,8 @@ fun MainScreen(viewModel: MainViewModel) {
 private fun NavigationPane(current: Section, onSelect: (Section) -> Unit, modifier: Modifier = Modifier) {
     val sections = Section.entries
     LazyColumn(
-        modifier = modifier,
+        // Coming back with Left lands on the open section, not whichever item happens to be nearest.
+        modifier = modifier.focusRestorer(),
         contentPadding = PaddingValues(vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(GroupGap),
     ) {

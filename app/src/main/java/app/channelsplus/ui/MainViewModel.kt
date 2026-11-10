@@ -12,10 +12,14 @@ import app.channelsplus.data.CardStyle
 import app.channelsplus.data.Credential
 import app.channelsplus.data.CredentialStore
 import app.channelsplus.data.DisplaySettings
+import app.channelsplus.data.ServiceLogos
 import app.channelsplus.data.SettingsRepository
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -23,7 +27,21 @@ import kotlinx.coroutines.launch
 class MainViewModel(
     private val settings: SettingsRepository,
     private val credentials: CredentialStore,
+    serviceLogos: ServiceLogos,
 ) : ViewModel() {
+
+    val logos: StateFlow<Map<String, File>> = serviceLogos.files
+
+    init {
+        // Logos need the viewer's TMDB key, so fetch them whenever one is saved.
+        viewModelScope.launch {
+            credentials.saved
+                .map { Credential.Tmdb in it }
+                .distinctUntilChanged()
+                .filter { it }
+                .collect { serviceLogos.downloadMissing() }
+        }
+    }
 
     /** The viewer's rows in home-screen order, or null until settings have loaded. */
     val rows: StateFlow<List<RowDefinition>?> = settings.rowIds
@@ -53,7 +71,7 @@ class MainViewModel(
         val Factory = viewModelFactory {
             initializer {
                 val app = this[APPLICATION_KEY] as ChannelsPlusApp
-                MainViewModel(app.settings, app.credentials)
+                MainViewModel(app.settings, app.credentials, app.serviceLogos)
             }
         }
     }

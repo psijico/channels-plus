@@ -39,8 +39,8 @@ enum class RowGroup(val title: String) {
     Sports("Live sports"),
 }
 
-/** What the UI shows next to a row. Kept free of Compose so the catalog stays testable. */
-enum class Glyph { Search, NowPlaying, Popular, Trending, Upcoming, TopRated, OnAir, Genre, Service, Sports }
+/** The icon shown for a row. Kept free of Compose so the catalog stays testable. */
+enum class Glyph { Search, Movie, Tv, Live, Popular, Trending, TopRated, Upcoming, Action, Comedy, Horror, SciFi, Documentary, Family, Sports }
 
 data class RowDefinition(
     val id: String,
@@ -51,28 +51,30 @@ data class RowDefinition(
     val summary: String,
 )
 
-/** A US streaming service and its TMDB watch-provider IDs ("|" means any of them). */
-data class StreamingService(val key: String, val name: String, val tmdbProviderIds: String, val brandColor: Long, val badge: String)
+/** A US streaming service and its TMDB watch-provider IDs ("|" means any of them). The first ID picks the logo. */
+data class StreamingService(val key: String, val name: String, val tmdbProviderIds: String)
+
+private data class GenreEntry(val tmdbId: Int, val name: String, val media: MediaType, val glyph: Glyph)
 
 object Catalog {
     val services = listOf(
-        StreamingService("netflix", "Netflix", "8|1796", 0xFFE50914, "N"),
-        StreamingService("hbo-max", "HBO Max", "1899", 0xFF2E2BD9, "max"),
-        StreamingService("disney-plus", "Disney+", "337", 0xFF113CCF, "D+"),
-        StreamingService("hulu", "Hulu", "15", 0xFF1CE783, "hulu"),
-        StreamingService("prime-video", "Prime Video", "9|2100", 0xFF00A8E1, "pv"),
-        StreamingService("paramount-plus", "Paramount+", "2303|2616", 0xFF0064FF, "P+"),
-        StreamingService("apple-tv", "Apple TV", "350", 0xFF1C1C1E, "tv"),
-        StreamingService("discovery-plus", "Discovery+", "520", 0xFF2175D9, "d+"),
+        StreamingService("netflix", "Netflix", "8|1796"),
+        StreamingService("hbo-max", "HBO Max", "1899"),
+        StreamingService("disney-plus", "Disney+", "337"),
+        StreamingService("hulu", "Hulu", "15"),
+        StreamingService("prime-video", "Prime Video", "9|2100"),
+        StreamingService("paramount-plus", "Paramount+", "2303|2616"),
+        StreamingService("apple-tv", "Apple TV", "350"),
+        StreamingService("discovery-plus", "Discovery+", "520"),
     )
 
     private val genres = listOf(
-        Triple(28, "Action", MediaType.Movie),
-        Triple(35, "Comedy", MediaType.Movie),
-        Triple(27, "Horror", MediaType.Movie),
-        Triple(878, "Sci-Fi", MediaType.Movie),
-        Triple(99, "Documentary", MediaType.Movie),
-        Triple(10751, "Family", MediaType.Movie),
+        GenreEntry(28, "Action", MediaType.Movie, Glyph.Action),
+        GenreEntry(35, "Comedy", MediaType.Movie, Glyph.Comedy),
+        GenreEntry(27, "Horror", MediaType.Movie, Glyph.Horror),
+        GenreEntry(878, "Sci-Fi", MediaType.Movie, Glyph.SciFi),
+        GenreEntry(99, "Documentary", MediaType.Movie, Glyph.Documentary),
+        GenreEntry(10751, "Family", MediaType.Movie, Glyph.Family),
     )
 
     val rows: List<RowDefinition> = buildList {
@@ -83,7 +85,7 @@ object Catalog {
         fun trending(media: MediaType, window: String, title: String) =
             add(RowDefinition("${media.tmdbPath}.trending.$window", title, RowGroup.MoviesAndTv, RowSource.Trending(media, window), Glyph.Trending, "From TMDB"))
 
-        list(MediaType.Movie, "now_playing", "Now Playing Movies", Glyph.NowPlaying)
+        list(MediaType.Movie, "now_playing", "Now Playing Movies", Glyph.Movie)
         list(MediaType.Movie, "popular", "Popular Movies", Glyph.Popular)
         trending(MediaType.Movie, "day", "Trending Movies Today")
         trending(MediaType.Movie, "week", "Trending Movies This Week")
@@ -93,25 +95,27 @@ object Catalog {
         list(MediaType.Tv, "top_rated", "Top Rated TV", Glyph.TopRated)
         trending(MediaType.Tv, "day", "Trending TV Today")
         trending(MediaType.Tv, "week", "Trending TV This Week")
-        list(MediaType.Tv, "airing_today", "Airing Today TV", Glyph.OnAir)
-        list(MediaType.Tv, "on_the_air", "On The Air TV", Glyph.OnAir)
+        list(MediaType.Tv, "airing_today", "Airing Today TV", Glyph.Live)
+        list(MediaType.Tv, "on_the_air", "On The Air TV", Glyph.Live)
 
         for (service in services) {
             for (media in MediaType.entries) {
                 add(
                     RowDefinition(
                         "${service.key}.${media.tmdbPath}", "${service.name} ${media.label}", RowGroup.Services,
-                        RowSource.Service(media, service.key), Glyph.Service, "Streaming on ${service.name} in the US",
+                        RowSource.Service(media, service.key), if (media == MediaType.Movie) Glyph.Movie else Glyph.Tv,
+                        "Streaming on ${service.name} in the US",
                     )
                 )
             }
         }
 
-        for ((id, name, media) in genres) {
+        for (genre in genres) {
+            val media = genre.media
             add(
                 RowDefinition(
-                    "genre.${media.tmdbPath}.$id", "$name ${media.label}", RowGroup.Genres,
-                    RowSource.Genre(media, id), Glyph.Genre, "Popular $name ${media.label.lowercase()}",
+                    "genre.${media.tmdbPath}.${genre.tmdbId}", "${genre.name} ${media.label}", RowGroup.Genres,
+                    RowSource.Genre(media, genre.tmdbId), genre.glyph, "Popular ${genre.name} ${media.label.lowercase()}",
                 )
             )
         }

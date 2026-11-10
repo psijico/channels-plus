@@ -31,11 +31,9 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 
 private val OuterCorner = 24.dp
 private val InnerCorner = 6.dp
@@ -119,7 +117,7 @@ fun PreferenceItem(
                         summary,
                         style = MaterialTheme.typography.bodyMedium,
                         color = LocalContentColor.current.copy(alpha = 0.72f),
-                        maxLines = 2,
+                        maxLines = 3,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
@@ -141,25 +139,6 @@ fun IconBadge(icon: ImageVector, tint: Color, modifier: Modifier = Modifier) {
         }
     }
 }
-
-/** A brand-colored circle with a short wordmark, for streaming services. */
-@Composable
-fun TextBadge(text: String, color: Color, modifier: Modifier = Modifier) {
-    val onColor = if (color.luminanceApprox() > 0.55f) Color.Black else Color.White
-    Surface(shape = CircleShape, color = color, modifier = modifier.size(40.dp)) {
-        Box(contentAlignment = Alignment.Center) {
-            Text(
-                text,
-                color = onColor,
-                fontWeight = FontWeight.Bold,
-                fontSize = if (text.length > 2) 11.sp else 15.sp,
-                maxLines = 1,
-            )
-        }
-    }
-}
-
-private fun Color.luminanceApprox(): Float = 0.2126f * red + 0.7152f * green + 0.0722f * blue
 
 /** A centered notice for empty states, set in the same rounded card as the lists. */
 @Composable

@@ -1,8 +1,11 @@
 package app.channelsplus.ui.screens
 
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Image
@@ -13,7 +16,10 @@ import androidx.compose.material.icons.rounded.SportsScore
 import androidx.compose.material.icons.rounded.StarRate
 import androidx.compose.material.icons.rounded.Tag
 import androidx.compose.material.icons.rounded.ViewCarousel
+import androidx.compose.material.icons.rounded.Wallpaper
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
@@ -27,8 +33,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -86,6 +99,8 @@ fun KeysPane(saved: Set<Credential>, onSave: (Credential, String?) -> Unit) {
 @Composable
 private fun KeyDialog(info: KeyInfo, isSaved: Boolean, onDismiss: () -> Unit, onSave: (String?) -> Unit) {
     var text by remember { mutableStateOf("") }
+    val focusManager = LocalFocusManager.current
+    val save = { if (text.isBlank()) onDismiss() else onSave(text) }
     AlertDialog(
         onDismissRequest = onDismiss,
         icon = { IconBadge(Icons.Rounded.Key, info.tint) },
@@ -98,20 +113,44 @@ private fun KeyDialog(info: KeyInfo, isSaved: Boolean, onDismiss: () -> Unit, on
                 label = { Text(if (isSaved) "New key (leave blank to keep)" else "Key") },
                 visualTransformation = PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
-                modifier = Modifier.fillMaxWidth(),
+                keyboardActions = KeyboardActions(onDone = { save() }),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    // A text field keeps the D-pad for its cursor; let Down reach the buttons on a TV.
+                    .onPreviewKeyEvent { event ->
+                        val down = event.type == KeyEventType.KeyDown && event.key == Key.DirectionDown
+                        if (down) focusManager.moveFocus(FocusDirection.Down)
+                        down
+                    },
             )
         },
         confirmButton = {
-            TextButton(onClick = { if (text.isBlank()) onDismiss() else onSave(text) }) { Text("Save") }
+            Button(onClick = save) { Text("Save") }
         },
         dismissButton = {
             if (isSaved) {
-                TextButton(onClick = { onSave(null) }) { Text("Remove key") }
+                FocusableTextButton("Remove key") { onSave(null) }
             } else {
-                TextButton(onClick = onDismiss) { Text("Cancel") }
+                FocusableTextButton("Cancel", onDismiss)
             }
         },
     )
+}
+
+/** A text button that shows a filled state when focused, so the remote's position is visible. */
+@Composable
+private fun FocusableTextButton(label: String, onClick: () -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
+    val focused by interaction.collectIsFocusedAsState()
+    val colors = MaterialTheme.colorScheme
+    TextButton(
+        onClick = onClick,
+        interactionSource = interaction,
+        colors = ButtonDefaults.textButtonColors(
+            containerColor = if (focused) colors.inverseSurface else Color.Transparent,
+            contentColor = if (focused) colors.inverseOnSurface else colors.primary,
+        ),
+    ) { Text(label) }
 }
 
 @Composable
@@ -130,7 +169,13 @@ fun CardsPane(display: DisplaySettings, onShowRatings: (Boolean) -> Unit, onCard
         item { SectionLabel("Card shape") }
         val styles = listOf(
             Triple(CardStyle.Poster, "Poster", "Tall 2:3 art, like a movie poster"),
-            Triple(CardStyle.Landscape, "Landscape", "Wide 16:9 art, fills the home screen background"),
+            Triple(CardStyle.Landscape, "Landscape", "Wide 16:9 art with the scores on it"),
+            Triple(
+                CardStyle.GoogleTv,
+                "Google TV",
+                "Wide, clean art. The selected title fills the screen behind the rows, with its scores underneath. " +
+                    "In Projectivy, set Wallpaper to Focused program",
+            ),
         )
         styles.forEachIndexed { index, (style, title, summary) ->
             item(key = style.name) {
@@ -139,7 +184,12 @@ fun CardsPane(display: DisplaySettings, onShowRatings: (Boolean) -> Unit, onCard
                     summary = summary,
                     shape = groupShape(index, styles.size),
                     leading = {
-                        IconBadge(if (style == CardStyle.Poster) Icons.Rounded.Image else Icons.Rounded.ViewCarousel, colors.primary)
+                        val icon = when (style) {
+                            CardStyle.Poster -> Icons.Rounded.Image
+                            CardStyle.Landscape -> Icons.Rounded.ViewCarousel
+                            CardStyle.GoogleTv -> Icons.Rounded.Wallpaper
+                        }
+                        IconBadge(icon, colors.primary)
                     },
                     trailing = { RadioButton(selected = display.cardStyle == style, onClick = null) },
                     onClick = { onCardStyle(style) },
