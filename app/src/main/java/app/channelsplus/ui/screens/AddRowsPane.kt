@@ -2,6 +2,7 @@ package app.channelsplus.ui.screens
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -29,12 +30,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import app.channelsplus.catalog.Catalog
 import app.channelsplus.catalog.RowDefinition
 import app.channelsplus.catalog.RowGroup
@@ -105,15 +107,27 @@ private fun RowTile(row: RowDefinition, order: Int?, onClick: () -> Unit) {
         else -> null
     }
 
-    Box(Modifier.scale(scale)) {
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(136.dp)
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+                onClick = onClick,
+            )
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .zIndex(if (focused) 1f else 0f),
+    ) {
         Surface(
-            onClick = onClick,
             shape = TileShape,
             color = row.group.tileColor(),
             contentColor = Color.White,
             border = border,
-            interactionSource = interaction,
-            modifier = Modifier.fillMaxWidth().height(136.dp),
+            modifier = Modifier.fillMaxSize(),
         ) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
