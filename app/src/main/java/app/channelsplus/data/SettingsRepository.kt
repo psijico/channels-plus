@@ -16,14 +16,14 @@ import kotlinx.serialization.json.Json
 private val Context.settingsStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
 
 /**
- * Poster and Landscape draw scores on the art. GoogleTv publishes wide, clean art so a launcher that
- * shows the focused title as its background (Projectivy's "Focused program" wallpaper) fills the screen
- * like Google TV, with the scores kept in the text under the title.
+ * Poster and Landscape draw scores on the art. GoogleTv, the default, puts the scores and the title's
+ * logo on the card and keeps a clean wide picture for a launcher that fills the screen with the focused
+ * title (Projectivy's "Focused program" wallpaper), like Google TV.
  */
 enum class CardStyle { Poster, Landscape, GoogleTv }
 
 @Serializable
-data class DisplaySettings(val showRatings: Boolean = true, val cardStyle: CardStyle = CardStyle.Poster)
+data class DisplaySettings(val showRatings: Boolean = true, val cardStyle: CardStyle = CardStyle.GoogleTv)
 
 /** The viewer's rows (in home-screen order) and display choices. */
 class SettingsRepository(context: Context) {
@@ -38,7 +38,7 @@ class SettingsRepository(context: Context) {
     val display: Flow<DisplaySettings> = store.data.map { prefs ->
         DisplaySettings(
             showRatings = prefs[SHOW_RATINGS] ?: true,
-            cardStyle = prefs[CARD_STYLE]?.let { runCatching { CardStyle.valueOf(it) }.getOrNull() } ?: CardStyle.Poster,
+            cardStyle = prefs[CARD_STYLE]?.let { runCatching { CardStyle.valueOf(it) }.getOrNull() } ?: CardStyle.GoogleTv,
         )
     }
 

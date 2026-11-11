@@ -22,16 +22,19 @@ internal object PosterArtRefresh {
     }
 
     fun refresh(resolver: ContentResolver, authority: String, token: String): Int {
-        val projection = arrayOf(BaseColumns._ID, POSTER_ART_URI)
+        val projection = arrayOf(BaseColumns._ID) + ART_COLUMNS
         var changed = 0
         runCatching {
             resolver.query(TvContractCompat.PreviewPrograms.CONTENT_URI, projection, null, null, null)?.use { cursor ->
                 val idColumn = cursor.getColumnIndexOrThrow(BaseColumns._ID)
-                val uriColumn = cursor.getColumnIndexOrThrow(POSTER_ART_URI)
                 while (cursor.moveToNext()) {
-                    val oldUri = cursor.getString(uriColumn) ?: continue
-                    val newUri = bumpedUri(oldUri, authority, token) ?: continue
-                    val values = ContentValues(1).apply { put(POSTER_ART_URI, newUri) }
+                    // Google TV cards keep their rendered art in the thumbnail, so both columns are bumped.
+                    val values = ContentValues(ART_COLUMNS.size)
+                    for (column in ART_COLUMNS) {
+                        val oldUri = cursor.getString(cursor.getColumnIndexOrThrow(column)) ?: continue
+                        bumpedUri(oldUri, authority, token)?.let { values.put(column, it) }
+                    }
+                    if (values.size() == 0) continue
                     if (resolver.update(TvContractCompat.buildPreviewProgramUri(cursor.getLong(idColumn)), values, null, null) > 0) {
                         changed++
                     }
@@ -42,6 +45,6 @@ internal object PosterArtRefresh {
         return changed
     }
 
-    private const val POSTER_ART_URI = "poster_art_uri"
+    private val ART_COLUMNS = arrayOf("poster_art_uri", "thumbnail_uri")
     private const val TAG = "ChannelsPlusPublish"
 }

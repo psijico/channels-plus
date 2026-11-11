@@ -11,8 +11,10 @@ import androidx.tvprovider.media.tv.TvContractCompat
 import androidx.tvprovider.media.tv.TvContractCompat.PreviewProgramColumns
 import app.channelsplus.MainActivity
 import app.channelsplus.R
+import app.channelsplus.catalog.Catalog
 import app.channelsplus.catalog.MediaType
 import app.channelsplus.catalog.RowDefinition
+import app.channelsplus.catalog.RowSource
 import app.channelsplus.data.CardStyle
 import app.channelsplus.ratings.RatingBadges
 import app.channelsplus.ratings.RatingsPosters
@@ -109,11 +111,16 @@ class HomeChannels(context: Context) {
         val channelId = channelFor(row)
         val resolver = context.contentResolver
         val existing = existingPrograms(channelId)
+        val serviceName = (row.source as? RowSource.Service)?.let { source -> Catalog.services.firstOrNull { it.key == source.serviceKey }?.name }
 
         val programs = titles.mapIndexedNotNull { index, title ->
             val art = CardArt.uri(title, style) ?: return@mapIndexedNotNull null
-            // Scores are on the art, so the description is the title's own, trimmed to what launchers show.
-            val description = CardText.fitDescription(title.overview)
+            // A line with the service and scores leads the description, which launchers show under their
+            // title line, like Google TV's. Then the title's own summary, trimmed to what fits.
+            val scores = if (showRatings) ratings.scoreLine(title.media, title.id) else null
+            val infoLine = listOfNotNull(serviceName, scores).joinToString(" · ").ifEmpty { null }
+            val description = infoLine?.let { "$it\n${CardText.fitDescription(title.overview, CardText.MAX_DESCRIPTION_UNDER_SCORES)}" }
+                ?: CardText.fitDescription(title.overview)
             val ratedArt = RatingBadges.layoutFor(style, showRatings)?.let { ratings.posterUri(title.media, title.id, art, it) }
             PreviewProgram.Builder()
                 .setChannelId(channelId)
@@ -121,7 +128,19 @@ class HomeChannels(context: Context) {
                 .setTitle(title.title)
                 .setDescription(description)
                 .apply { title.year?.let(::setReleaseDate) }
-                .setPosterArtUri(ratedArt ?: Uri.parse(art))
+                .apply {
+                    if (style == CardStyle.GoogleTv) {
+                        // Projectivy draws the card from the thumbnail and fills the screen with the poster art,
+                        // so the scores and logo go on the card and the full-screen picture stays clean.
+                        setPosterArtUri(ratings.fadedUri(title.media, title.id, art) ?: Uri.parse(art))
+                        setThumbnailUri(ratedArt ?: Uri.parse(art))
+                        setThumbnailAspectRatio(CardArt.aspectRatio(style))
+                    } else {
+                        setPosterArtUri(ratedArt ?: Uri.parse(art))
+                        // Cleared outright: an update leaves out-of-date columns as they were.
+                        setThumbnailUri(null)
+                    }
+                }
                 .setPosterArtAspectRatio(CardArt.aspectRatio(style))
                 .setIntentUri(Uri.parse(OpenInStremioActivity.intentFor(context, title).toUri(Intent.URI_INTENT_SCHEME)))
                 .setInternalProviderId("${row.id}:${title.id}")

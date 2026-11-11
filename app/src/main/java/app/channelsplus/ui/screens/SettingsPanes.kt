@@ -189,9 +189,8 @@ fun CardsPane(display: DisplaySettings, onShowRatings: (Boolean) -> Unit, onCard
             Triple(CardStyle.Landscape, "Landscape", "Wide 16:9 art with the scores on it"),
             Triple(
                 CardStyle.GoogleTv,
-                "Google TV",
-                "Wide art with small score icons in the corner. The selected title fills the screen behind the rows. " +
-                    "In Projectivy, set Wallpaper to Focused program",
+                "Google TV (recommended)",
+                "Wide art with the title's logo and a score banner. For full-screen art in Projectivy, set Wallpaper to Focused program",
             ),
         )
         styles.forEachIndexed { index, (style, title, summary) ->
