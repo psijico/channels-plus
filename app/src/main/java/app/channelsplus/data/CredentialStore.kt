@@ -4,10 +4,12 @@ import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import android.util.Log
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.security.KeyStore
+import javax.crypto.AEADBadTagException
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -32,7 +34,16 @@ class CredentialStore(context: Context) {
 
     fun get(credential: Credential): String? {
         val sealed = prefs.getString(credential.prefKey, null) ?: return null
-        return runCatching { open(sealed) }.getOrNull()
+        return runCatching { open(sealed) }.getOrElse { error ->
+            // A key that can never be read again is removed, so the app asks for it instead of
+            // showing it as saved. Other errors may pass, such as the Keystore not being ready yet.
+            if (isUnreadable(error)) {
+                Log.w(TAG, "Saved ${credential.name} key can't be read: ${error.javaClass.simpleName}")
+                prefs.edit().remove(credential.prefKey).apply()
+                _saved.value = savedSet()
+            }
+            null
+        }
     }
 
     fun set(credential: Credential, value: String?) {
@@ -73,11 +84,15 @@ class CredentialStore(context: Context) {
         }.generateKey()
     }
 
-    private companion object {
-        const val KEYSTORE = "AndroidKeyStore"
-        const val ALIAS = "channelsplus.credentials"
-        const val TRANSFORMATION = "AES/GCM/NoPadding"
-        const val IV_BYTES = 12
-        const val TAG_BITS = 128
+    internal companion object {
+        /** True when stored ciphertext is damaged or was sealed with a key that no longer exists. */
+        fun isUnreadable(error: Throwable): Boolean = error is AEADBadTagException || error is IllegalArgumentException
+
+        private const val TAG = "ChannelsPlus"
+        private const val KEYSTORE = "AndroidKeyStore"
+        private const val ALIAS = "channelsplus.credentials"
+        private const val TRANSFORMATION = "AES/GCM/NoPadding"
+        private const val IV_BYTES = 12
+        private const val TAG_BITS = 128
     }
 }
