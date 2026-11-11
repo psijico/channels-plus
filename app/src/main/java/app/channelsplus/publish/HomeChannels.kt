@@ -1,5 +1,6 @@
 package app.channelsplus.publish
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -25,6 +26,9 @@ import app.channelsplus.tmdb.TmdbTitle
  * The app's channels in the Android TV provider, one per row. Launchers such as Projectivy and
  * Google TV read these; the app only ever touches its own channels and programs.
  */
+// Lint flags the public PreviewProgram and PreviewChannel builder calls as restricted because their
+// setters are inherited from a library-internal base class. They are the documented API.
+@SuppressLint("RestrictedApi")
 class HomeChannels(context: Context) {
     private val context = context.applicationContext
     private val helper = PreviewChannelHelper(this.context)

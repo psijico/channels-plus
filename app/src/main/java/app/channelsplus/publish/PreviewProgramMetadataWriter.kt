@@ -1,5 +1,6 @@
 package app.channelsplus.publish
 
+import android.annotation.SuppressLint
 import android.content.ContentResolver
 import android.content.ContentValues
 import android.media.tv.TvContentRating
@@ -41,6 +42,9 @@ internal object PreviewProgramMetadataWriter {
         return updated
     }
 
+    // TMDB's genre names, not Android's genre constants: Projectivy shows this field as text under the
+    // title ("Horror, Science Fiction"), and the constants would read as "MOVIES".
+    @SuppressLint("WrongConstant")
     private fun values(metadata: CardProgramMetadata): ContentValues = ContentValues(5).apply {
         put("genre", metadata.genres.takeIf { it.isNotEmpty() }?.let { TvContract.Programs.Genres.encode(*it.toTypedArray()) })
         if (metadata.runtimeMillis != null && metadata.runtimeMillis > 0) put("duration_millis", metadata.runtimeMillis)
