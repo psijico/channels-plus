@@ -23,7 +23,7 @@ import app.channelsplus.tmdb.TmdbTitle
 
 /**
  * The app's channels in the Android TV provider, one per row. Launchers such as Projectivy and
- * Google TV read these; the app only ever touches channels and programs it created.
+ * Google TV read these; the app only ever touches its own channels and programs.
  */
 class HomeChannels(context: Context) {
     private val context = context.applicationContext
@@ -170,7 +170,11 @@ class HomeChannels(context: Context) {
         return found
     }
 
-    /** Deletes the channels of rows the viewer no longer has. */
+    /**
+     * Deletes the channels of rows the viewer no longer has, and any channel of this app that was never
+     * recorded here. Those are left over from 1.x, which installs under the same app ID, and their
+     * cards open screens that no longer exist. The provider only lists this app's own channels.
+     */
     fun removeAllExcept(keepRowIds: Set<String>) {
         val stale = channelIds.all.keys - keepRowIds
         for (rowId in stale) {
@@ -178,6 +182,12 @@ class HomeChannels(context: Context) {
             if (id != -1L) runCatching { helper.deletePreviewChannel(id) }.onFailure { Log.w(TAG, "Could not delete channel for $rowId") }
             channelIds.edit().remove(rowId).apply()
         }
+        val known = channelIds.all.values.filterIsInstance<Long>().toSet()
+        val leftovers = runCatching { helper.allChannels }.getOrDefault(emptyList()).filter { it.id !in known }
+        for (channel in leftovers) {
+            runCatching { helper.deletePreviewChannel(channel.id) }.onFailure { Log.w(TAG, "Could not delete leftover channel ${channel.id}") }
+        }
+        if (leftovers.isNotEmpty()) Log.i(TAG, "Removed ${leftovers.size} leftover channels")
     }
 
     private fun channelFor(row: RowDefinition): Long {
