@@ -121,7 +121,19 @@ class HomeChannels(context: Context) {
                 .setTitle(title.title)
                 .setDescription(description)
                 .apply { title.year?.let(::setReleaseDate) }
-                .setPosterArtUri(ratedArt ?: Uri.parse(art))
+                .apply {
+                    if (style == CardStyle.GoogleTv) {
+                        // Projectivy draws the card from the thumbnail and fills the screen with the poster art,
+                        // so the scores and logo go on the card and the full-screen picture stays clean.
+                        setPosterArtUri(Uri.parse(art))
+                        setThumbnailUri(ratedArt ?: Uri.parse(art))
+                        setThumbnailAspectRatio(CardArt.aspectRatio(style))
+                    } else {
+                        setPosterArtUri(ratedArt ?: Uri.parse(art))
+                        // Cleared outright: an update leaves out-of-date columns as they were.
+                        setThumbnailUri(null)
+                    }
+                }
                 .setPosterArtAspectRatio(CardArt.aspectRatio(style))
                 .setIntentUri(Uri.parse(OpenInStremioActivity.intentFor(context, title).toUri(Intent.URI_INTENT_SCHEME)))
                 .setInternalProviderId("${row.id}:${title.id}")

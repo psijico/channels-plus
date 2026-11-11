@@ -189,7 +189,7 @@ fun CardsPane(display: DisplaySettings, onShowRatings: (Boolean) -> Unit, onCard
             Triple(CardStyle.Landscape, "Landscape", "Wide 16:9 art with the scores on it"),
             Triple(
                 CardStyle.GoogleTv,
-                "Google TV",
+                "Google TV (recommended)",
                 "Wide art with the title's logo and a score banner. For full-screen art in Projectivy, set Wallpaper to Focused program",
             ),
         )
