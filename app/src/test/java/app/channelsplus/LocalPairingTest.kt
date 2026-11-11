@@ -74,6 +74,20 @@ class LocalPairingTest {
         }
     }
 
+    @Test fun sportsFieldIsOnlyOnThePageWhenAskedFor() {
+        for (askForSports in listOf(false, true)) {
+            val server = LocalPairingServer(loopback, { _, _, _ -> true }, askForSports = askForSports)
+            server.start()
+            try {
+                val html = connection("http://127.0.0.1:${server.port}/?token=${server.token}").inputStream.bufferedReader().use { it.readText() }
+                assertEquals(askForSports, html.contains("id=\"sports\""))
+                assertEquals(askForSports, html.contains("Sports Streams"))
+            } finally {
+                server.stop()
+            }
+        }
+    }
+
     @Test fun rejectsPlaintextBodies() {
         val server = server()
         server.start()

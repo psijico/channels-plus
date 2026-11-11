@@ -51,6 +51,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import app.channelsplus.Features
 import app.channelsplus.data.CardStyle
 import app.channelsplus.data.Credential
 import app.channelsplus.data.DisplaySettings
@@ -70,7 +71,7 @@ private val keyInfo = listOf(
     KeyInfo(Credential.Tmdb, "TMDB", "Required. Free at themoviedb.org", Color(0xFF90CEA1)),
     KeyInfo(Credential.MdbList, "MDBList", "Optional. Adds IMDb and Rotten Tomatoes scores", Color(0xFFFFB95A)),
     KeyInfo(Credential.SportsStreams, "Sports Streams premium", "Optional. The free tier works without one", Color(0xFF9CD67F)),
-)
+).filter { it.credential != Credential.SportsStreams || Features.sports }
 
 @Composable
 fun KeysPane(saved: Set<Credential>, onSave: (Credential, String?) -> Unit, onSetupFromPhone: () -> Unit) {
@@ -270,16 +271,16 @@ fun AboutPane(update: UpdateState, onUpdate: () -> Unit) {
         runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "?"
     }
     val (updateTitle, updateSummary) = updateText(update)
-    val entries = listOf(
+    val entries = listOfNotNull(
         Triple(Icons.Rounded.Tag, "Version", version),
         Triple(Icons.Rounded.Code, "Developer", "Developed by psijico, 2026"),
         Triple(Icons.Rounded.Movie, "Titles and art", "This product uses the TMDB API but is not endorsed or certified by TMDB."),
         Triple(Icons.Rounded.StarRate, "Ratings", "Scores come from MDBList when you add a key."),
-        Triple(Icons.Rounded.SportsScore, "Live sports", "Listings come from the Sports Streams addon, which you install in Stremio."),
+        if (Features.sports) Triple(Icons.Rounded.SportsScore, "Live sports", "Listings come from the Sports Streams addon, which you install in Stremio.") else null,
         Triple(Icons.Rounded.Policy, "Not affiliated", "Channels+ is an independent app. It is not made by or affiliated with Stremio."),
     )
     Pane(title = "About") {
-        item { NoticeCard("Channels+ for Stremio", "Adds rows of movies, shows and live sports to your TV's home screen. Pick a card and it opens in Stremio.") }
+        item { NoticeCard("Channels+ for Stremio", "Adds rows of ${Features.rowKinds} to your TV's home screen. Pick a card and it opens in Stremio.") }
         item { Spacer(Modifier.height(20.dp)) }
         item(key = "updates") {
             PreferenceItem(

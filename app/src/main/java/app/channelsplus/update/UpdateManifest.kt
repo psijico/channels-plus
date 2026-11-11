@@ -1,5 +1,6 @@
 package app.channelsplus.update
 
+import app.channelsplus.Features
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.IOException
@@ -27,7 +28,10 @@ sealed interface UpdateCheck {
 /** Reads `version.json` from the Cloudflare update endpoint (D23). */
 object UpdateManifests {
     const val HOST = "channelsplusupdates.failfallunited.workers.dev"
-    const val MANIFEST_URL = "https://$HOST/version.json"
+    val MANIFEST_URL = manifestUrl(Features.sports)
+
+    /** Personal builds have their own feed, so they never update to a public build without Sports. */
+    fun manifestUrl(personal: Boolean): String = if (personal) "https://$HOST/personal/version.json" else "https://$HOST/version.json"
     private const val MAX_NAME = 40
     private const val MAX_CHANGELOG = 2_000
     private val SHA256 = Regex("[0-9a-f]{64}")

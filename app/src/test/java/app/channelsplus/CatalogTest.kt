@@ -41,6 +41,13 @@ class CatalogTest {
     }
 
     @Test
+    fun sportsIsOnlyOfferedInBuildsThatIncludeIt() {
+        assertTrue(Catalog.rows(sports = false).none { it.source == RowSource.Sports || it.group == RowGroup.Sports })
+        assertEquals(listOf("sports"), Catalog.rows(sports = true).filter { it.source == RowSource.Sports }.map { it.id })
+        assertEquals(Catalog.rows(sports = false), Catalog.rows(sports = true).filter { it.source != RowSource.Sports })
+    }
+
+    @Test
     fun moveSwapsNeighbours() {
         assertEquals(listOf("b", "a", "c"), RowOrder.move(listOf("a", "b", "c"), "a", 1))
         assertEquals(listOf("a", "c", "b"), RowOrder.move(listOf("a", "b", "c"), "c", -1))

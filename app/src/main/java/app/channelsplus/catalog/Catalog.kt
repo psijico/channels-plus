@@ -1,5 +1,6 @@
 package app.channelsplus.catalog
 
+import app.channelsplus.Features
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -87,7 +88,10 @@ object Catalog {
         GenreEntry(10751, "Family", MediaType.Movie, Glyph.Family),
     )
 
-    val rows: List<RowDefinition> = buildList {
+    val rows: List<RowDefinition> = rows(sports = Features.sports)
+
+    /** Every row on offer; Sports only in builds that include it. */
+    internal fun rows(sports: Boolean): List<RowDefinition> = buildList {
         add(RowDefinition("search", "Search", RowGroup.Tools, RowSource.Search, Glyph.Search, "A card that finds any movie or show"))
 
         fun list(media: MediaType, list: String, title: String, glyph: Glyph) =
@@ -130,12 +134,14 @@ object Catalog {
             )
         }
 
-        add(
-            RowDefinition(
-                "sports", "Sports", RowGroup.Sports, RowSource.Sports, Glyph.Sports,
-                "Live games. Needs the Sports Streams addon in Stremio",
+        if (sports) {
+            add(
+                RowDefinition(
+                    "sports", "Sports", RowGroup.Sports, RowSource.Sports, Glyph.Sports,
+                    "Live games. Needs the Sports Streams addon in Stremio",
+                )
             )
-        )
+        }
     }
 
     private val byId = rows.associateBy { it.id }

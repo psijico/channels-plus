@@ -39,6 +39,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
+import app.channelsplus.Features
 import app.channelsplus.R
 import app.channelsplus.ui.components.GroupGap
 import app.channelsplus.ui.components.IconBadge
@@ -49,7 +50,10 @@ import app.channelsplus.ui.components.groupShape
 private data class Step(val icon: ImageVector, val tint: Color, val title: String, val body: String)
 
 private val steps = listOf(
-    Step(Icons.Rounded.ViewAgenda, Color(0xFFD0BCFF), "Pick your rows", "Trending, streaming services, genres and live sports."),
+    Step(
+        Icons.Rounded.ViewAgenda, Color(0xFFD0BCFF), "Pick your rows",
+        if (Features.sports) "Trending, streaming services, genres and live sports." else "Trending, streaming services and genres.",
+    ),
     Step(Icons.Rounded.Key, Color(0xFFFFB95A), "Add a free TMDB key", "Titles and art come from TMDB. Type it in or scan a code with your phone."),
     Step(Icons.Rounded.AddCircle, Color(0xFFC4E7A3), "Add them to your home screen", "Rows then refresh by themselves."),
 )
@@ -79,7 +83,7 @@ fun WelcomeScreen(
             Text("for Stremio", style = MaterialTheme.typography.titleLarge, color = colors.onSurfaceVariant)
             Spacer(Modifier.height(20.dp))
             Text(
-                "Channels+ adds rows of movies, shows and live sports to your TV's home screen. Pick a card and it opens in Stremio.",
+                "Channels+ adds rows of ${Features.rowKinds} to your TV's home screen. Pick a card and it opens in Stremio.",
                 style = MaterialTheme.typography.bodyLarge,
                 color = colors.onSurfaceVariant,
             )

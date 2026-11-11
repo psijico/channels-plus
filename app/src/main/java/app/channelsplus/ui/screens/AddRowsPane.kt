@@ -77,6 +77,7 @@ fun AddRowsPane(pickedIds: List<String>, onToggle: (String) -> Unit, onAddToHome
         }
         for (group in addOrder) {
             val groupRows = Catalog.rows.filter { it.group == group }
+            if (groupRows.isEmpty()) continue
             item(key = "label-${group.name}", span = { GridItemSpan(maxLineSpan) }) {
                 SectionLabel(if (group == RowGroup.Tools) "Search" else group.title)
             }

@@ -12,6 +12,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import app.channelsplus.ChannelsPlusApp
+import app.channelsplus.Features
 import app.channelsplus.catalog.Catalog
 import app.channelsplus.catalog.RowDefinition
 import app.channelsplus.data.CardStyle
@@ -88,8 +89,10 @@ class MainViewModel(
         stopPhonePairing()
         val server = runCatching {
             LocalPairingServer(
+                askForSports = Features.sports,
                 credentialSaver = credentialSaver@{ tmdb, mdblist, sports ->
-                    val imported = PhonePairingCredentials.parse(tmdb, mdblist, sports) ?: return@credentialSaver false
+                    val imported = PhonePairingCredentials.parse(tmdb, mdblist, sports.takeIf { Features.sports })
+                        ?: return@credentialSaver false
                     imported.tmdb?.let { credentials.set(Credential.Tmdb, it) }
                     imported.mdblist?.let { credentials.set(Credential.MdbList, it) }
                     imported.sports?.let { credentials.set(Credential.SportsStreams, it) }

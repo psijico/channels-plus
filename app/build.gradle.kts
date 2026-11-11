@@ -17,6 +17,10 @@ fun local(key: String): String = localProperties.getProperty(key, "")
 val hasReleaseSigning = listOf("RELEASE_STORE_FILE", "RELEASE_STORE_PASSWORD", "RELEASE_KEY_ALIAS", "RELEASE_KEY_PASSWORD")
     .all { local(it).isNotBlank() }
 
+// The Sports row is kept to personal builds for now: build with -Pchannelsplus.personal=true.
+// A personal build also takes its updates from its own feed, so it never updates to a public one.
+val personal = providers.gradleProperty("channelsplus.personal").orNull.toBoolean()
+
 android {
     namespace = "app.channelsplus"
     compileSdk {
@@ -31,6 +35,8 @@ android {
         versionCode = 200
         versionName = "2.0.0-beta.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        buildConfigField("boolean", "PERSONAL", personal.toString())
+        if (personal) versionNameSuffix = "-personal"
     }
 
     signingConfigs {
@@ -69,6 +75,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 

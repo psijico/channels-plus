@@ -25,7 +25,9 @@ internal class LocalPairingServer(
     bindAddress: InetAddress? = null,
     private val credentialSaver: (tmdb: String?, mdblist: String?, sports: String?) -> Boolean,
     private val onSaved: (() -> Unit)? = null,
-    private val onExpired: (() -> Unit)? = null
+    private val onExpired: (() -> Unit)? = null,
+    // The Sports Streams field is only on the page in builds with the Sports row.
+    private val askForSports: Boolean = false,
 ) {
     companion object {
         private const val TAG = "ChannelsPlus"
@@ -36,6 +38,8 @@ internal class LocalPairingServer(
         private const val SERVER_LIFETIME_MS = 5 * 60 * 1000L // 5 minutes
         private const val MAX_BAD_ATTEMPTS = 5
         private val VPN_INTERFACE = Regex("^(tun|tap|ppp|ipsec|wg|utun).*")
+        private const val SPORTS_FIELD = """<label for="sports">Sports Streams Premium Key (optional)</label>
+    <input type="password" id="sports" placeholder="UUID or link containing UUID" autocomplete="off">"""
 
         fun isVpnInterface(name: String): Boolean = VPN_INTERFACE.matches(name)
 
@@ -427,8 +431,7 @@ input:focus { border-color: #6366f1; }
     <input type="password" id="tmdb" placeholder="Leave blank to keep existing" autocomplete="off">
     <label for="mdblist">MDBList API Key (optional)</label>
     <input type="password" id="mdblist" placeholder="Leave blank to keep existing" autocomplete="off">
-    <label for="sports">Sports Streams Premium Key (optional)</label>
-    <input type="password" id="sports" placeholder="UUID or link containing UUID" autocomplete="off">
+    ${if (askForSports) SPORTS_FIELD else ""}
     <button type="submit" id="save-btn" class="btn">Save to TV</button>
   </form>
   <div id="status"></div>
@@ -635,7 +638,8 @@ form.addEventListener('submit', async (e) => {
     const keyBytes = fromHex(keyMatch[1]);
     const tmdb = document.getElementById('tmdb').value.trim();
     const mdblist = document.getElementById('mdblist').value.trim();
-    const sports = document.getElementById('sports').value.trim();
+    const sportsInput = document.getElementById('sports');
+    const sports = sportsInput ? sportsInput.value.trim() : '';
 
     const payload = JSON.stringify({ tmdb, mdblist, sports });
     const encoder = new TextEncoder();

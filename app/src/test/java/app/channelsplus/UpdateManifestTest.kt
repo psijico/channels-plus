@@ -35,6 +35,13 @@ class UpdateManifestTest {
     }
 
     @Test
+    fun personalBuildsReadTheirOwnFeedOnTheSameHost() {
+        assertEquals("https://${UpdateManifests.HOST}/version.json", UpdateManifests.manifestUrl(personal = false))
+        assertEquals("https://${UpdateManifests.HOST}/personal/version.json", UpdateManifests.manifestUrl(personal = true))
+        assertEquals(UpdateManifests.manifestUrl(BuildConfig.PERSONAL), UpdateManifests.MANIFEST_URL)
+    }
+
+    @Test
     fun newerReleaseWithoutAUsableChecksumIsRefused() {
         assertTrue(UpdateManifests.evaluate(manifest(hash = ""), 200) is UpdateCheck.Invalid)
         assertTrue(UpdateManifests.evaluate(manifest(hash = "xyz"), 200) is UpdateCheck.Invalid)
