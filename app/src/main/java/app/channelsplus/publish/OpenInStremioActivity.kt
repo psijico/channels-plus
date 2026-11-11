@@ -24,17 +24,19 @@ import kotlinx.coroutines.withTimeoutOrNull
 class OpenInStremioActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val title = intent.getStringExtra(EXTRA_TITLE)
-        val tmdbId = intent.getLongExtra(EXTRA_TMDB_ID, -1L)
-        val media = intent.getStringExtra(EXTRA_MEDIA)?.let { value -> MediaType.entries.firstOrNull { it.tmdbPath == value } }
-        if (title.isNullOrBlank()) {
+        val card = CardLaunch.from(
+            intent.getStringExtra(EXTRA_TITLE),
+            intent.getLongExtra(EXTRA_TMDB_ID, -1L),
+            intent.getStringExtra(EXTRA_MEDIA),
+        )
+        if (card == null) {
             finish()
             return
         }
 
         lifecycleScope.launch {
-            val detail = media?.takeIf { tmdbId >= 0 }?.let { m -> lookUpImdbId(m, tmdbId)?.let { StremioLinks.detail(m, it) } }
-            open(detail ?: StremioLinks.search(title))
+            val detail = card.media?.let { m -> card.tmdbId?.let { id -> lookUpImdbId(m, id)?.let { StremioLinks.detail(m, it) } } }
+            open(detail ?: StremioLinks.search(card.title))
         }
     }
 
@@ -67,6 +69,25 @@ class OpenInStremioActivity : ComponentActivity() {
                 .putExtra(EXTRA_TITLE, title.title)
                 .putExtra(EXTRA_TMDB_ID, title.id)
                 .putExtra(EXTRA_MEDIA, title.media.tmdbPath)
+    }
+}
+
+/**
+ * What a card asked to open. The activity is exported for launchers, so any app can start it; this
+ * keeps it to a sensible title and a real TMDB ID before it looks anything up with the viewer's key.
+ */
+internal data class CardLaunch(val title: String, val media: MediaType?, val tmdbId: Long?) {
+    companion object {
+        private const val MAX_TITLE = 300
+
+        fun from(title: String?, tmdbId: Long, media: String?): CardLaunch? {
+            val name = title?.trim()?.takeIf { it.isNotEmpty() && it.length <= MAX_TITLE } ?: return null
+            return CardLaunch(
+                title = name,
+                media = media?.let { value -> MediaType.entries.firstOrNull { it.tmdbPath == value } },
+                tmdbId = tmdbId.takeIf { it in 1..Int.MAX_VALUE },
+            )
+        }
     }
 }
 
