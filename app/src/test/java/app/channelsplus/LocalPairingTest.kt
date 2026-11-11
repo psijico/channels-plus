@@ -14,6 +14,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.net.HttpURLConnection
 import java.net.InetAddress
+import java.net.InetSocketAddress
 import java.net.Socket
 import java.net.URL
 import java.util.concurrent.CountDownLatch
@@ -130,12 +131,28 @@ class LocalPairingTest {
         }
     }
 
-    @Test fun fiveBadTokensExpireTheServer() {
+    @Test fun fiveBadTokensShutOutOnlyThatDevice() {
         val expired = CountDownLatch(1)
         val server = server(onExpired = { expired.countDown() })
         server.start()
         try {
-            repeat(5) { index -> assertEquals(403, connection("http://127.0.0.1:${server.port}/?token=wrong$index").responseCode) }
+            repeat(5) { index -> assertEquals("HTTP/1.1 403 Forbidden", get(server, "/?token=wrong$index", from = "127.0.0.2")) }
+            // That device gets no answer now, even with the right token.
+            assertNull(get(server, "/?token=${server.token}", from = "127.0.0.2"))
+            // The viewer's phone still pairs.
+            assertEquals("HTTP/1.1 200 OK", get(server, "/?token=${server.token}", from = "127.0.0.1"))
+            assertFalse(expired.await(300, TimeUnit.MILLISECONDS))
+        } finally {
+            server.stop()
+        }
+    }
+
+    @Test fun manyBadTokensFromManyDevicesExpireTheServer() {
+        val expired = CountDownLatch(1)
+        val server = server(onExpired = { expired.countDown() })
+        server.start()
+        try {
+            for (device in 2..11) repeat(5) { get(server, "/?token=wrong$it", from = "127.0.0.$device") }
             assertTrue(expired.await(3, TimeUnit.SECONDS))
             assertFalse(canConnect(server.port))
         } finally {
@@ -206,6 +223,15 @@ class LocalPairingTest {
             .put("ciphertext", LocalPairingServer.bytesToHex(sealed.copyOfRange(0, sealed.size - 16)))
             .put("tag", LocalPairingServer.bytesToHex(sealed.copyOfRange(sealed.size - 16, sealed.size)))
         return body.toString()
+    }
+
+    /** The status line of a GET sent from loopback address [from], or null if the server hangs up. */
+    private fun get(server: LocalPairingServer, path: String, from: String): String? = Socket().use { socket ->
+        socket.bind(InetSocketAddress(from, 0))
+        socket.connect(InetSocketAddress("127.0.0.1", server.port), 2_000)
+        socket.soTimeout = 2_000
+        socket.getOutputStream().write("GET $path HTTP/1.1\r\nHost: tv\r\n\r\n".toByteArray(Charsets.US_ASCII))
+        runCatching { socket.getInputStream().bufferedReader().readLine() }.getOrNull()
     }
 
     private fun canConnect(port: Int): Boolean = runCatching {

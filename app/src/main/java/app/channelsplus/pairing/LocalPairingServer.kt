@@ -36,7 +36,9 @@ internal class LocalPairingServer(
         private const val SOCKET_READ_TIMEOUT_MS = 5000
         private const val REQUEST_TIME_LIMIT_MS = 15_000L
         private const val SERVER_LIFETIME_MS = 5 * 60 * 1000L // 5 minutes
+        // Per device, so another device on the network can't end pairing for the viewer's phone.
         private const val MAX_BAD_ATTEMPTS = 5
+        private const val MAX_TOTAL_BAD_ATTEMPTS = 50
         private val VPN_INTERFACE = Regex("^(tun|tap|ppp|ipsec|wg|utun).*")
         private const val SPORTS_FIELD = """<label for="sports">Sports Streams Premium Key (optional)</label>
     <input type="password" id="sports" placeholder="UUID or link containing UUID" autocomplete="off">"""
@@ -106,7 +108,9 @@ internal class LocalPairingServer(
     val address: String
 
     private val isRunning = AtomicBoolean(false)
-    private val badAttempts = AtomicInteger(0)
+    // Only the server thread reads and writes these.
+    private val badAttempts = HashMap<String, Int>()
+    private val totalBadAttempts = AtomicInteger(0)
     private var workerThread: Thread? = null
 
     init {
@@ -126,7 +130,7 @@ internal class LocalPairingServer(
         workerThread = Thread({
             val deadline = System.currentTimeMillis() + SERVER_LIFETIME_MS
             while (isRunning.get() && System.currentTimeMillis() < deadline) {
-                if (badAttempts.get() >= MAX_BAD_ATTEMPTS) {
+                if (totalBadAttempts.get() >= MAX_TOTAL_BAD_ATTEMPTS) {
                     break
                 }
                 try {
@@ -174,6 +178,11 @@ internal class LocalPairingServer(
             socket.close()
             return
         }
+        val source = remoteIp?.hostAddress.orEmpty()
+        if ((badAttempts[source] ?: 0) >= MAX_BAD_ATTEMPTS) {
+            socket.close()
+            return
+        }
         socket.use { s ->
             s.soTimeout = SOCKET_READ_TIMEOUT_MS
             val input = s.getInputStream()
@@ -214,7 +223,8 @@ internal class LocalPairingServer(
             val providedToken = queryParams["token"]
 
             if (!isValidToken(providedToken)) {
-                badAttempts.incrementAndGet()
+                badAttempts[source] = (badAttempts[source] ?: 0) + 1
+                totalBadAttempts.incrementAndGet()
                 sendResponse(output, 403, "Forbidden", "text/plain", "Invalid or missing pairing token\n")
                 return
             }
