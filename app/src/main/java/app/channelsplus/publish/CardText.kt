@@ -4,6 +4,8 @@ package app.channelsplus.publish
 object CardText {
     /** About two lines in Projectivy at 1080p. */
     const val MAX_DESCRIPTION = 110
+    /** About one line, for when a line of scores takes the first. */
+    const val MAX_DESCRIPTION_UNDER_SCORES = 55
     private val SPACES = Regex("\\s+")
     private val SENTENCE_END = Regex("(?<=[.!?])\\s+")
 

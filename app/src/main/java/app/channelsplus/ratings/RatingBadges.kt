@@ -13,7 +13,7 @@ enum class RatingsLayout { Bar, Backdrop }
 /** Turns MDBList scores into what a card shows. Only real, positive scores appear; nothing is guessed. */
 object RatingBadges {
     // Bump when the poster drawing changes, so launchers fetch the new image.
-    private const val STYLE_VERSION = 5
+    private const val STYLE_VERSION = 6
     // Rotten Tomatoes' own cutoff between fresh and rotten, for critics and audience alike.
     private const val FRESH_PERCENT = 60.0
     private val SAFE_NAME = Regex("[a-z]+-\\d+-[0-9a-f]+\\.jpg")
@@ -30,6 +30,16 @@ object RatingBadges {
         critics(ratings)?.let { add("RT ${it.toInt()}%") }
         audience(ratings)?.let { add("Aud ${it.toInt()}%") }
     }.takeIf { it.isNotEmpty() }?.joinToString(" · ")
+
+    /**
+     * The scores as a line of text to lead a card's description, such as "⭐ 8.4   🍅 94%   🍿 96%", for
+     * launchers that show the description right under their own title line. Null with no scores.
+     */
+    fun emojiLine(ratings: List<Rating>): String? = buildList {
+        imdb(ratings)?.let { add("⭐ ${String.format(Locale.US, "%.1f", it)}") }
+        critics(ratings)?.let { add("🍅 ${it.toInt()}%") }
+        audience(ratings)?.let { add("🍿 ${it.toInt()}%") }
+    }.takeIf { it.isNotEmpty() }?.joinToString("   ")
 
     /** How a card style draws scores; Google TV keeps its backdrop layout available for a logo-only image. */
     fun layoutFor(style: CardStyle, showRatings: Boolean): RatingsLayout? = when {

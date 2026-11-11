@@ -69,6 +69,9 @@ class RatingsTest {
         assertEquals("IMDb 8.5 · RT 59% · Aud 100%", RatingBadges.summary(ratings))
         assertEquals(3, RatingBadges.badges(ratings).size)
         assertNull(RatingBadges.summary(listOf(Rating("imdb", 0.0), Rating("tomatoes", 101.0))))
+        assertEquals("⭐ 8.5   🍅 59%   🍿 100%", RatingBadges.emojiLine(ratings))
+        assertEquals("🍿 100%", RatingBadges.emojiLine(listOf(Rating("popcorn", 100.0))))
+        assertNull(RatingBadges.emojiLine(listOf(Rating("imdb", 0.0))))
     }
 
     @Test

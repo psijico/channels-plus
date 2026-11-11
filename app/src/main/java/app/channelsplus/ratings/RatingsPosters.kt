@@ -67,6 +67,10 @@ class RatingsPosters private constructor(
     }
 
 
+    /** The title's scores as a line of text, or null without an MDBList key or scores. */
+    fun scoreLine(media: MediaType, tmdbId: Long): String? =
+        if (shouldDrawRatings) RatingBadges.emojiLine(cache.ratings(media, tmdbId)) else null
+
     /** Returns a content URI for an image with scores, or null to keep the remote TMDB image. */
     fun posterUri(media: MediaType, tmdbId: Long, artUrl: String, layout: RatingsLayout): Uri? {
         if (expired()) return null
@@ -183,16 +187,17 @@ class RatingsPosters private constructor(
         val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.WHITE
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-            textSize = width * 0.02f
+            // Large enough to read on a card a fifth of the screen wide.
+            textSize = width * 0.034f
             letterSpacing = 0.02f
         }
         fun iconSize() = text.textSize * 1.1f
         fun valueOffset(badge: Badge) = RatingIcons.width(badge.icon, iconSize()) + text.textSize * 0.35f
-        fun gap() = text.textSize * 1.6f
+        fun gap() = text.textSize * 1.4f
         fun rowWidth() = badges.sumOf { (valueOffset(it) + text.measureText(it.value)).toDouble() }.toFloat() + gap() * (badges.size - 1)
 
         // Sized before any shrinking, so the banner is the same height on every card in a row.
-        val bandHeight = text.textSize * 2.8f
+        val bandHeight = text.textSize * 2.4f
         val availableWidth = width - margin * 2
         if (rowWidth() > availableWidth) text.textSize *= availableWidth / rowWidth()
         text.setShadowLayer(text.textSize * 0.15f, 0f, text.textSize * 0.04f, Color.argb(120, 0, 0, 0))

@@ -112,8 +112,11 @@ class HomeChannels(context: Context) {
 
         val programs = titles.mapIndexedNotNull { index, title ->
             val art = CardArt.uri(title, style) ?: return@mapIndexedNotNull null
-            // Scores are on the art, so the description is the title's own, trimmed to what launchers show.
-            val description = CardText.fitDescription(title.overview)
+            // A line of scores leads the description, which launchers show under their title line, then
+            // the title's own summary, trimmed to what fits.
+            val scores = if (showRatings) ratings.scoreLine(title.media, title.id) else null
+            val description = scores?.let { "$it\n${CardText.fitDescription(title.overview, CardText.MAX_DESCRIPTION_UNDER_SCORES)}" }
+                ?: CardText.fitDescription(title.overview)
             val ratedArt = RatingBadges.layoutFor(style, showRatings)?.let { ratings.posterUri(title.media, title.id, art, it) }
             PreviewProgram.Builder()
                 .setChannelId(channelId)
