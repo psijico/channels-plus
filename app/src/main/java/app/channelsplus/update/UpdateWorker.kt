@@ -21,8 +21,16 @@ class UpdateWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         val check = updater.check()
         if (check !is UpdateCheck.Available) return Result.success()
         if (!updater.download(check.manifest)) return Result.retry()
-        updater.install(check.manifest, interactive = false)
-        return Result.success()
+        val started = updater.install(check.manifest, interactive = false)
+        return if (shouldRetryInstall(started, updater.state.value)) Result.retry() else Result.success()
+    }
+
+    internal companion object {
+        /**
+         * Retries when Android couldn't start the install. Not when it waits for the viewer, such as
+         * for "Install unknown apps": that waits under About instead of retrying in the background.
+         */
+        fun shouldRetryInstall(started: Boolean, state: UpdateState): Boolean = !started && state is UpdateState.Failed
     }
 }
 

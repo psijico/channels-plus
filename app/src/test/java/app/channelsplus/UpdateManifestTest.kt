@@ -1,7 +1,10 @@
 package app.channelsplus
 
 import app.channelsplus.update.UpdateCheck
+import app.channelsplus.update.UpdateManifest
 import app.channelsplus.update.UpdateManifests
+import app.channelsplus.update.UpdateState
+import app.channelsplus.update.UpdateWorker
 import app.channelsplus.update.copyVerified
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
@@ -32,6 +35,15 @@ class UpdateManifestTest {
         val live = """{"versionCode":3,"versionName":"1.0.3","apkUrl":"https://channelsplus-updates.pages.dev/x.apk","sha256":""}"""
         assertEquals(UpdateCheck.UpToDate, UpdateManifests.evaluate(live, installedVersionCode = 200))
         assertEquals(UpdateCheck.UpToDate, UpdateManifests.evaluate(manifest(code = 200), installedVersionCode = 200))
+    }
+
+    @Test
+    fun backgroundInstallRetriesOnlyWhenAndroidCouldNotStartIt() {
+        val manifest = UpdateManifest(201, "2.0.1", "https://${UpdateManifests.HOST}/releases/a.apk", sha, "")
+        assertTrue(UpdateWorker.shouldRetryInstall(started = false, UpdateState.Failed("couldn't start", manifest)))
+        assertFalse(UpdateWorker.shouldRetryInstall(started = false, UpdateState.NeedsPermission(manifest)))
+        assertFalse(UpdateWorker.shouldRetryInstall(started = false, UpdateState.Ready(manifest)))
+        assertFalse(UpdateWorker.shouldRetryInstall(started = true, UpdateState.Installing(manifest)))
     }
 
     @Test
