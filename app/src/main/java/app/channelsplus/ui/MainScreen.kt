@@ -90,12 +90,19 @@ fun MainScreen(viewModel: MainViewModel) {
     val lifecycleOwner = LocalLifecycleOwner.current
     var section by rememberSaveable { mutableStateOf(Section.Rows) }
     var openRowId by rememberSaveable { mutableStateOf<String?>(null) }
+    // The row whose page was just closed, so the list puts focus back on it. Empty after a removal,
+    // which sends focus to Update now: the row may still be in the list for a moment.
+    var returnFocusId by rememberSaveable { mutableStateOf<String?>(null) }
+    val closeRow = { removed: Boolean ->
+        returnFocusId = if (removed) "" else openRowId
+        openRowId = null
+    }
 
     LaunchedEffect(projectivyInstalled) {
         if (!projectivyInstalled && section == Section.Setup) section = Section.Rows
     }
 
-    BackHandler(enabled = openRowId != null) { openRowId = null }
+    BackHandler(enabled = openRowId != null) { closeRow(false) }
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -150,12 +157,19 @@ fun MainScreen(viewModel: MainViewModel) {
                                     onMove = { by -> viewModel.moveRow(currentRows[open].id, by) },
                                     onRemove = {
                                         viewModel.removeRow(currentRows[open].id)
-                                        openRowId = null
+                                        closeRow(true)
                                     },
-                                    onBack = { openRowId = null },
+                                    onBack = { closeRow(false) },
                                 )
                             } else {
-                                RowsPane(rows = currentRows, status = publishStatus, onUpdateNow = viewModel::setupHomeScreen, onOpen = { openRowId = it })
+                                RowsPane(
+                                    rows = currentRows,
+                                    status = publishStatus,
+                                    onUpdateNow = viewModel::setupHomeScreen,
+                                    onOpen = { openRowId = it },
+                                    returnFocusId = returnFocusId,
+                                    onFocusReturned = { returnFocusId = null },
+                                )
                             }
                         }
                         Section.Add -> AddRowsPane(

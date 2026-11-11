@@ -38,7 +38,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -46,7 +47,6 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -116,7 +116,7 @@ fun KeysPane(saved: Set<Credential>, onSave: (Credential, String?) -> Unit, onSe
 @Composable
 private fun KeyDialog(info: KeyInfo, isSaved: Boolean, onDismiss: () -> Unit, onSave: (String?) -> Unit) {
     var text by remember { mutableStateOf("") }
-    val focusManager = LocalFocusManager.current
+    val saveFocus = remember { FocusRequester() }
     val save = { if (text.isBlank()) onDismiss() else onSave(text) }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -133,16 +133,18 @@ private fun KeyDialog(info: KeyInfo, isSaved: Boolean, onDismiss: () -> Unit, on
                 keyboardActions = KeyboardActions(onDone = { save() }),
                 modifier = Modifier
                     .fillMaxWidth()
-                    // A text field keeps the D-pad for its cursor; let Down reach the buttons on a TV.
+                    // A text field keeps the D-pad for its cursor, and a dialog's buttons are not "below" it
+                    // to a focus search, so Down goes straight to Save. While the on-screen keyboard is up it
+                    // takes the D-pad itself; its own Done key saves too.
                     .onPreviewKeyEvent { event ->
                         val down = event.type == KeyEventType.KeyDown && event.key == Key.DirectionDown
-                        if (down) focusManager.moveFocus(FocusDirection.Down)
+                        if (down) runCatching { saveFocus.requestFocus() }
                         down
                     },
             )
         },
         confirmButton = {
-            Button(onClick = save) { Text("Save") }
+            FocusableButton("Save", save, Modifier.focusRequester(saveFocus))
         },
         dismissButton = {
             if (isSaved) {
@@ -152,6 +154,23 @@ private fun KeyDialog(info: KeyInfo, isSaved: Boolean, onDismiss: () -> Unit, on
             }
         },
     )
+}
+
+/** A filled button that inverts its colors when focused, like the settings rows, so the remote's position is visible. */
+@Composable
+private fun FocusableButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val interaction = remember { MutableInteractionSource() }
+    val focused by interaction.collectIsFocusedAsState()
+    val colors = MaterialTheme.colorScheme
+    Button(
+        onClick = onClick,
+        interactionSource = interaction,
+        colors = ButtonDefaults.buttonColors(
+            containerColor = if (focused) colors.inverseSurface else colors.primary,
+            contentColor = if (focused) colors.inverseOnSurface else colors.onPrimary,
+        ),
+        modifier = modifier,
+    ) { Text(label) }
 }
 
 /** A text button that shows a filled state when focused, so the remote's position is visible. */
