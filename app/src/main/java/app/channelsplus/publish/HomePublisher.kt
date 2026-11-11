@@ -2,6 +2,7 @@ package app.channelsplus.publish
 
 import android.content.Context
 import android.util.Log
+import app.channelsplus.Features
 import app.channelsplus.catalog.Catalog
 import app.channelsplus.catalog.RowDefinition
 import app.channelsplus.catalog.RowSource
@@ -73,6 +74,8 @@ class HomePublisher(
                 when (row.source) {
                     RowSource.Search -> channels.publishSearch(row)
                     RowSource.Sports -> {
+                        // Constant in each build, so a public build's shrinker drops the Sports client.
+                        if (!Features.sports) error("Sports is not in this build")
                         channels.ensureChannel(row)
                         val events = SportsCatalogClient.fetchToday(credentials.get(Credential.SportsStreams))
                             ?: error("Sports catalog unavailable")
