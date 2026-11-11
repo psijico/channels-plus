@@ -23,6 +23,7 @@ import app.channelsplus.data.SettingsRepository
 import app.channelsplus.publish.PublishStatus
 import app.channelsplus.publish.PublishStatusStore
 import app.channelsplus.publish.HomePublisher
+import app.channelsplus.publish.PublishScheduler
 import app.channelsplus.pairing.LocalPairingServer
 import app.channelsplus.pairing.PairingPresentation
 import app.channelsplus.pairing.PairingQrCode
@@ -142,6 +143,8 @@ class MainViewModel(
 
     /** An explicit user action: publish first, then ask the service to arrange the rows. */
     fun setupHomeScreen() {
+        // This publish covers any pending one from changes made just before.
+        PublishScheduler.cancelSoon(context)
         viewModelScope.launch {
             val selected = settings.rowIds.first().mapNotNull(Catalog::row)
                 .filter {

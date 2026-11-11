@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Channels+</string>
-    <string name="projectivy_setup_label">Home screen setup</string>
+    <string name="projectivy_setup_label">Channels+ Home screen setup</string>
     <string name="projectivy_setup_description">Arranges Channels+ rows in Projectivy only when you choose Add to home screen or Update now.</string>
 </resources>

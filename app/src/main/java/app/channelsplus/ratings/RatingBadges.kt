@@ -34,17 +34,6 @@ object RatingBadges {
         audience(ratings)?.let { add("Aud ${it.toInt()}%") }
     }.takeIf { it.isNotEmpty() }?.joinToString(" · ")
 
-    /**
-     * The scores as a line of text to lead a card's description, such as "⭐ 8.4   🍅 94%   🍿 96%", for
-     * launchers that show the description right under their own title line. A score below Rotten
-     * Tomatoes' fresh cutoff gets a thumbs down, as there is no splat emoji. Null with no scores.
-     */
-    fun emojiLine(ratings: List<Rating>): String? = buildList {
-        imdb(ratings)?.let { add("⭐ ${String.format(Locale.US, "%.1f", it)}") }
-        critics(ratings)?.let { add("${if (it >= FRESH_PERCENT) "🍅" else "👎"} ${it.toInt()}%") }
-        audience(ratings)?.let { add("${if (it >= FRESH_PERCENT) "🍿" else "👎"} ${it.toInt()}%") }
-    }.takeIf { it.isNotEmpty() }?.joinToString("   ")
-
     /** How a card style draws scores; Google TV keeps its backdrop layout available for a logo-only image. */
     fun layoutFor(style: CardStyle, showRatings: Boolean): RatingsLayout? = when {
         // Google TV art can carry a title logo even when ratings are off.

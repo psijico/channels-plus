@@ -69,10 +69,6 @@ class RatingsPosters private constructor(
     }
 
 
-    /** The title's scores as a line of text, or null without an MDBList key or scores. */
-    fun scoreLine(media: MediaType, tmdbId: Long): String? =
-        if (shouldDrawRatings) RatingBadges.emojiLine(cache.ratings(media, tmdbId)) else null
-
     /** Returns a content URI for an image with scores, or null to keep the remote TMDB image. */
     fun posterUri(media: MediaType, tmdbId: Long, artUrl: String, layout: RatingsLayout): Uri? {
         if (expired()) return null
