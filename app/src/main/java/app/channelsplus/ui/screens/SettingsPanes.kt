@@ -1,5 +1,6 @@
 package app.channelsplus.ui.screens
 
+import android.os.Build
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Spacer
@@ -260,6 +261,20 @@ fun HomeSetupPane(enabled: Boolean, onOpenSettings: () -> Unit) {
                 leading = { IconBadge(Icons.Rounded.AccessibilityNew, colors.tertiary) },
                 onClick = onOpenSettings,
             )
+        }
+        // Android 13 and later block this setting for apps installed from a downloaded file, and
+        // Google TV has no screen to allow it, so the switch just turns itself back off.
+        if (!enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            item { Spacer(Modifier.height(20.dp)) }
+            item {
+                val packageName = LocalContext.current.packageName
+                NoticeCard(
+                    "If the switch turns itself back off",
+                    "Android blocks it for apps installed from a downloaded file. You can turn on and order the rows " +
+                        "yourself in Projectivy's settings instead. Or, from a computer with adb, run " +
+                        "adb shell appops set $packageName ACCESS_RESTRICTED_SETTINGS allow and turn it on again.",
+                )
+            }
         }
     }
 }
