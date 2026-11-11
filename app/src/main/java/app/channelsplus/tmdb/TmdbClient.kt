@@ -1,6 +1,8 @@
 package app.channelsplus.tmdb
 
+import java.io.ByteArrayOutputStream
 import java.io.IOException
+import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
@@ -27,6 +29,8 @@ class TmdbClient(private val credential: () -> String?) {
         const val BASE_URL = "https://api.themoviedb.org/3"
         const val IMAGE_BASE_URL = "https://image.tmdb.org/t/p"
         private const val TIMEOUT_MS = 10_000
+        // Far above any real reply: a list page is tens of KB, a logo a few.
+        private const val MAX_RESPONSE_BYTES = 8 * 1024 * 1024
         private val V3_KEY = Regex("[0-9a-fA-F]{32}")
 
         private fun encode(value: String): String = URLEncoder.encode(value, "UTF-8")
@@ -41,10 +45,23 @@ class TmdbClient(private val credential: () -> String?) {
             try {
                 val code = connection.responseCode
                 if (code !in 200..299) throw TmdbException("TMDB returned HTTP $code")
-                return connection.inputStream.use { it.readBytes() }
+                return connection.inputStream.use { readCapped(it) }
             } finally {
                 connection.disconnect()
             }
+        }
+
+        /** Reads a reply of at most [max] bytes, so a broken or hostile one can't use up the TV's memory. */
+        internal fun readCapped(input: InputStream, max: Int = MAX_RESPONSE_BYTES): ByteArray {
+            val out = ByteArrayOutputStream()
+            val buffer = ByteArray(16 * 1024)
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                if (out.size() + count > max) throw IOException("Response larger than $max bytes")
+                out.write(buffer, 0, count)
+            }
+            return out.toByteArray()
         }
     }
 }

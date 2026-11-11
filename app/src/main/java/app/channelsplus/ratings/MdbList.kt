@@ -1,6 +1,7 @@
 package app.channelsplus.ratings
 
 import app.channelsplus.catalog.MediaType
+import app.channelsplus.tmdb.TmdbClient
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -69,7 +70,9 @@ class MdbListClient(
                 connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
                 val status = connection.responseCode
                 // Error bodies are not needed and can echo request details.
-                val text = if (status in 200..299) connection.inputStream.bufferedReader().use { it.readText() } else ""
+                val text = if (status in 200..299) {
+                    connection.inputStream.use { TmdbClient.readCapped(it) }.toString(Charsets.UTF_8)
+                } else ""
                 return status to text
             } finally {
                 connection.disconnect()
