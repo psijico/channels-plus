@@ -69,7 +69,8 @@ class RatingsTest {
         assertEquals("IMDb 8.5 · RT 59% · Aud 100%", RatingBadges.summary(ratings))
         assertEquals(3, RatingBadges.badges(ratings).size)
         assertNull(RatingBadges.summary(listOf(Rating("imdb", 0.0), Rating("tomatoes", 101.0))))
-        assertEquals("⭐ 8.5   🍅 59%   🍿 100%", RatingBadges.emojiLine(ratings))
+        // 59.9% is below the fresh cutoff, so it gets a thumbs down.
+        assertEquals("⭐ 8.5   👎 59%   🍿 100%", RatingBadges.emojiLine(ratings))
         assertEquals("🍿 100%", RatingBadges.emojiLine(listOf(Rating("popcorn", 100.0))))
         assertNull(RatingBadges.emojiLine(listOf(Rating("imdb", 0.0))))
     }
@@ -148,6 +149,15 @@ class RatingsTest {
         } finally {
             directory.deleteRecursively()
         }
+    }
+
+    @Test
+    fun fullScreenFadeIsAlwaysThereAndDeeperOnBrightPhotos() {
+        val dark = RatingsPosters.fadeAlpha(FloatArray(144) { 0.1f })
+        val bright = RatingsPosters.fadeAlpha(FloatArray(144) { 0.95f })
+        assertEquals(90, dark)
+        assertTrue(bright > dark)
+        assertEquals(230, RatingsPosters.fadeAlpha(FloatArray(144) { 1f }))
     }
 
     @Test
