@@ -9,6 +9,7 @@ import app.channelsplus.tmdb.TmdbCatalog
 import app.channelsplus.tmdb.TmdbTitle
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TmdbCatalogTest {
@@ -61,6 +62,33 @@ class TmdbCatalogTest {
         assertEquals("Show B", titles[1].title)
         assertEquals("2019", titles[1].year)
         assertNull(titles[1].posterPath)
+    }
+
+    @Test
+    fun fieldsOfTheWrongTypeAreDroppedWithoutLosingTheRow() {
+        val body = """
+            {"results":[
+              {"id":1,"title":"Kept","genre_ids":{"a":1},"vote_average":{"x":1},"overview":["not text"]},
+              {"id":{"no":1},"title":"Bad id"},
+              {"id":2,"title":{"no":1},"name":"Name instead","genre_ids":[12,"x",{"y":1}]},
+              "not an object"
+            ]}
+        """.trimIndent()
+        val titles = TmdbCatalog.parse(body, MediaType.Movie)
+        assertEquals(listOf(1L, 2L), titles.map { it.id })
+        assertEquals(emptyList<Int>(), titles[0].genreIds)
+        assertEquals(0.0, titles[0].voteAverage, 0.0)
+        assertEquals("", titles[0].overview)
+        assertEquals("Name instead", titles[1].title)
+        assertEquals(listOf(12), titles[1].genreIds)
+    }
+
+    @Test
+    fun aReplyWithoutAResultsListFailsInsteadOfEmptyingTheRow() {
+        for (body in listOf("""{"status_message":"down"}""", """{"results":{"id":1}}""", "[]", "null")) {
+            assertTrue(body, runCatching { TmdbCatalog.parse(body, MediaType.Tv) }.isFailure)
+        }
+        assertEquals(emptyList<TmdbTitle>(), TmdbCatalog.parse("""{"results":[]}""", MediaType.Tv))
     }
 
     @Test

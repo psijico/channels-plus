@@ -80,7 +80,8 @@ class HomePublisher(
                         channels.publishSports(row, events)
                     }
                     else -> {
-                        val titles = fetch(row)
+                        // An empty list would delete the row's cards, and a launcher may then drop the row.
+                        val titles = fetch(row).ifEmpty { error("No titles") }
                         row.source.mediaType?.let { media -> ratings.prepare(media, titles.map(TmdbTitle::id)) }
                         val detailsById = titles.associate { title ->
                             title.id to metadataSession.details(title.media, title.id)

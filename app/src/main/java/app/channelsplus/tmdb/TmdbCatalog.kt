@@ -4,13 +4,13 @@ import app.channelsplus.catalog.Catalog
 import app.channelsplus.catalog.MediaType
 import app.channelsplus.catalog.RowSource
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.intOrNull
-import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
 
 data class TmdbTitle(
@@ -61,8 +61,13 @@ object TmdbCatalog {
 
     private val json = Json { ignoreUnknownKeys = true }
 
+    /**
+     * A reply without a `results` list throws, so the row keeps its cards instead of being emptied.
+     * Within the list, an item with a field of the wrong type is skipped or the field dropped.
+     */
     fun parse(body: String, media: MediaType): List<TmdbTitle> {
-        val results = json.parseToJsonElement(body).jsonObject["results"]?.jsonArray ?: return emptyList()
+        val results = (json.parseToJsonElement(body) as? JsonObject)?.get("results") as? JsonArray
+            ?: throw TmdbClient.TmdbException("TMDB reply has no results list")
         return results.mapNotNull { element ->
             val item = element as? JsonObject ?: return@mapNotNull null
             val id = item.long("id") ?: return@mapNotNull null
@@ -75,15 +80,15 @@ object TmdbCatalog {
                 overview = item.string("overview").orEmpty(),
                 posterPath = item.string("poster_path"),
                 backdropPath = item.string("backdrop_path"),
-                voteAverage = item["vote_average"]?.jsonPrimitive?.doubleOrNull ?: 0.0,
+                voteAverage = (item["vote_average"] as? JsonPrimitive)?.doubleOrNull ?: 0.0,
                 releaseDate = item.string("release_date") ?: item.string("first_air_date"),
-                genreIds = item["genre_ids"]?.jsonArray?.mapNotNull { it.jsonPrimitive.intOrNull }.orEmpty(),
+                genreIds = (item["genre_ids"] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.intOrNull }.orEmpty(),
             )
         }
     }
 
-    private fun JsonObject.string(key: String): String? = this[key]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
-    private fun JsonObject.long(key: String): Long? = this[key]?.jsonPrimitive?.longOrNull
+    private fun JsonObject.string(key: String): String? = (this[key] as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }
+    private fun JsonObject.long(key: String): Long? = (this[key] as? JsonPrimitive)?.longOrNull
 
     fun parseImdbId(body: String): String? =
         runCatching { json.parseToJsonElement(body).jsonObject.string("imdb_id") }.getOrNull()?.takeIf { IMDB_ID.matches(it) }
