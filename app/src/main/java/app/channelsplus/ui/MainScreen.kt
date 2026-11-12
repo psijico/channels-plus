@@ -178,7 +178,7 @@ fun MainScreen(viewModel: MainViewModel) {
                             onAddToHomeScreen = viewModel::setupHomeScreen,
                         )
                         Section.Setup -> if (projectivyInstalled) {
-                            HomeSetupPane(projectivyEnabled, viewModel::openProjectivySettings)
+                            HomeSetupPane(projectivyEnabled, currentRows.orEmpty().map { it.title }, viewModel::openProjectivySettings)
                         } else {
                             RowsPane(rows = currentRows, status = publishStatus, onUpdateNow = viewModel::setupHomeScreen, onOpen = { openRowId = it })
                         }

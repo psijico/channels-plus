@@ -22,13 +22,25 @@ class SetupRowSelectionTest {
         assertEquals(listOf("Netflix Movies", "Sports"), result.skipped)
     }
 
+    @Test fun manualSetupListsSearchFirstThenThePicksInOrder() {
+        assertEquals(
+            listOf("Search", "Popular Movies", "Netflix Shows"),
+            SetupRowSelection.manualRows(listOf("Popular Movies", "Netflix Shows")),
+        )
+        assertEquals(listOf("Search"), SetupRowSelection.manualRows(emptyList()))
+        assertEquals(listOf("Search", "Popular TV"), SetupRowSelection.manualRows(listOf("Search", "Popular TV")))
+        // The steps name the Projectivy screens the setup service itself goes through.
+        assertEquals(true, SetupRowSelection.manualSteps.first().contains("Edit channels"))
+        assertEquals(true, SetupRowSelection.manualSteps.any { it.contains("Visible") })
+    }
+
     @Test fun unavailableSetupExplainsWhyAndNamesSkippedRows() {
         assertEquals(
             "Publishing finished. Projectivy is not installed, so Channels+ skipped Projectivy arrangement. Could not publish: Sports.",
             SetupRowSelection.unavailableMessage(false, false, false, listOf("Sports")),
         )
         assertEquals(
-            "Publishing finished. Turn on Channels+ Home screen setup in Accessibility settings to arrange rows in Projectivy later.",
+            "Publishing finished. Turn the rows on in Projectivy's settings. Home screen setup in Channels+ shows how.",
             SetupRowSelection.unavailableMessage(true, false, false, emptyList()),
         )
         assertEquals(

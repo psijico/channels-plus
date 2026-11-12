@@ -19,6 +19,18 @@ internal object SetupRowSelection {
         )
     }
 
+    /** The rows to turn on by hand in Projectivy, in home screen order: Search first, then the viewer's picks. */
+    fun manualRows(selected: List<String>, fixedRows: List<String> = listOf("Search")): List<String> =
+        (fixedRows + selected).distinct()
+
+    /** The steps the setup service would take, for viewers doing them by hand in Projectivy. */
+    val manualSteps = listOf(
+        "In Projectivy, open Settings, then Edit channels, then Channels+.",
+        "Open each row below and turn on Visible.",
+        "To put them in order, go to the home screen and press Left to show the row names. Select a row, " +
+            "choose its move button, move it with Up and Down, then press Back.",
+    )
+
     fun unavailableMessage(
         projectivyInstalled: Boolean,
         serviceEnabled: Boolean,
@@ -29,7 +41,7 @@ internal object SetupRowSelection {
         if (!projectivyInstalled) {
             append("Projectivy is not installed, so Channels+ skipped Projectivy arrangement.")
         } else if (!serviceEnabled) {
-            append("Turn on Channels+ Home screen setup in Accessibility settings to arrange rows in Projectivy later.")
+            append("Turn the rows on in Projectivy's settings. Home screen setup in Channels+ shows how.")
         } else if (!serviceReady) {
             append("Channels+ Home screen setup is enabled but not connected. Reopen Channels+ or toggle the service off and on, then choose Update now.")
         }

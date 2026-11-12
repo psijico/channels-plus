@@ -1,6 +1,7 @@
 package app.channelsplus.ui.screens
 
 import android.os.Build
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Spacer
@@ -56,6 +57,7 @@ import app.channelsplus.Features
 import app.channelsplus.data.CardStyle
 import app.channelsplus.data.Credential
 import app.channelsplus.data.DisplaySettings
+import app.channelsplus.setup.SetupRowSelection
 import app.channelsplus.ui.components.IconBadge
 import app.channelsplus.ui.components.NoticeCard
 import app.channelsplus.ui.components.PreferenceItem
@@ -237,7 +239,7 @@ fun CardsPane(display: DisplaySettings, onShowRatings: (Boolean) -> Unit, onCard
 }
 
 @Composable
-fun HomeSetupPane(enabled: Boolean, onOpenSettings: () -> Unit) {
+fun HomeSetupPane(enabled: Boolean, rowTitles: List<String>, onOpenSettings: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     Pane(title = "Home screen setup", subtitle = "Let Channels+ arrange its rows in Projectivy.") {
         item {
@@ -262,17 +264,38 @@ fun HomeSetupPane(enabled: Boolean, onOpenSettings: () -> Unit) {
                 onClick = onOpenSettings,
             )
         }
+        // The same steps the service takes, for doing them by hand. The cards are focusable so the
+        // remote can scroll down to them.
+        if (!enabled) {
+            item { Spacer(Modifier.height(20.dp)) }
+            item {
+                NoticeCard(
+                    "Or turn the rows on yourself",
+                    SetupRowSelection.manualSteps.withIndex().joinToString("\n") { (i, step) -> "${i + 1}. $step" },
+                    modifier = Modifier.focusable(),
+                )
+            }
+            item { Spacer(Modifier.height(12.dp)) }
+            item {
+                NoticeCard(
+                    "Your rows, in home screen order",
+                    SetupRowSelection.manualRows(rowTitles).withIndex().joinToString("\n") { (i, row) -> "${i + 1}. $row" },
+                    modifier = Modifier.focusable(),
+                )
+            }
+        }
         // Android 13 and later block this setting for apps installed from a downloaded file, and
         // Google TV has no screen to allow it, so the switch just turns itself back off.
         if (!enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            item { Spacer(Modifier.height(20.dp)) }
+            item { Spacer(Modifier.height(12.dp)) }
             item {
                 val packageName = LocalContext.current.packageName
                 NoticeCard(
                     "If the switch turns itself back off",
-                    "Android blocks it for apps installed from a downloaded file. You can turn on and order the rows " +
-                        "yourself in Projectivy's settings instead. Or, from a computer with adb, run " +
-                        "adb shell appops set $packageName ACCESS_RESTRICTED_SETTINGS allow and turn it on again.",
+                    "Android blocks it for apps installed from a downloaded file. Turn the rows on yourself as above, " +
+                        "or, from a computer with adb, run adb shell appops set $packageName ACCESS_RESTRICTED_SETTINGS allow " +
+                        "and turn it on again.",
+                    modifier = Modifier.focusable(),
                 )
             }
         }
