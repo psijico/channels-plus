@@ -80,7 +80,13 @@ class AppUpdater(context: Context) {
                 }
                 is UpdateCheck.Invalid -> UpdateState.Failed(result.reason)
             }
-            Log.i(TAG, "Update check: ${result.javaClass.simpleName}")
+            // Named here because R8 renames the classes in release builds.
+            val outcome = when (result) {
+                UpdateCheck.UpToDate -> "up to date"
+                is UpdateCheck.Available -> "available ${result.manifest.versionCode}"
+                is UpdateCheck.Invalid -> "invalid"
+            }
+            Log.i(TAG, "Update check: $outcome")
             result
         }
     }
