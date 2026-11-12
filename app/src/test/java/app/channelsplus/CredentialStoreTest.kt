@@ -1,7 +1,9 @@
 package app.channelsplus
 
 import app.channelsplus.data.CredentialStore
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.security.KeyStoreException
@@ -29,6 +31,27 @@ class CredentialStoreTest {
         assertTrue(CredentialStore.isUnreadable(error))
         // Too short or not Base64.
         assertTrue(CredentialStore.isUnreadable(IllegalArgumentException("bad base-64")))
+    }
+
+    @Test
+    fun anUnreadableKeyIsForgottenAndAReadableOneReturned() {
+        val forgotten = mutableListOf<Throwable>()
+        assertEquals("plain", CredentialStore.readOrForget("sealed", { "plain" }) { forgotten += it })
+        assertNull(CredentialStore.readOrForget(null, { error("not called") }) { forgotten += it })
+        assertTrue(forgotten.isEmpty())
+
+        assertNull(CredentialStore.readOrForget("damaged", { throw AEADBadTagException("tag mismatch") }) { forgotten += it })
+        assertNull(CredentialStore.readOrForget("short", { throw IllegalArgumentException("bad base-64") }) { forgotten += it })
+        assertEquals(2, forgotten.size)
+    }
+
+    @Test
+    fun aKeystoreHiccupKeepsTheSavedKey() {
+        val forgotten = mutableListOf<Throwable>()
+        for (error in listOf(KeyStoreException("not ready"), ProviderException("busy"), IllegalStateException("locked"))) {
+            assertNull(CredentialStore.readOrForget("sealed", { throw error }) { forgotten += it })
+        }
+        assertTrue(forgotten.isEmpty())
     }
 
     @Test

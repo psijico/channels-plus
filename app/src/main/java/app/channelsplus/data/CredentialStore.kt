@@ -32,18 +32,10 @@ class CredentialStore(context: Context) {
     /** Which keys are present, for the UI. The values themselves are not exposed here. */
     val saved: StateFlow<Set<Credential>> = _saved.asStateFlow()
 
-    fun get(credential: Credential): String? {
-        val sealed = prefs.getString(credential.prefKey, null) ?: return null
-        return runCatching { open(sealed) }.getOrElse { error ->
-            // A key that can never be read again is removed, so the app asks for it instead of
-            // showing it as saved. Other errors may pass, such as the Keystore not being ready yet.
-            if (isUnreadable(error)) {
-                Log.w(TAG, "Saved ${credential.name} key can't be read: ${error.javaClass.simpleName}")
-                prefs.edit().remove(credential.prefKey).apply()
-                _saved.value = savedSet()
-            }
-            null
-        }
+    fun get(credential: Credential): String? = readOrForget(prefs.getString(credential.prefKey, null), ::open) { error ->
+        Log.w(TAG, "Saved ${credential.name} key can't be read: ${error.javaClass.simpleName}")
+        prefs.edit().remove(credential.prefKey).apply()
+        _saved.value = savedSet()
     }
 
     fun set(credential: Credential, value: String?) {
@@ -87,6 +79,19 @@ class CredentialStore(context: Context) {
     internal companion object {
         /** True when stored ciphertext is damaged or was sealed with a key that no longer exists. */
         fun isUnreadable(error: Throwable): Boolean = error is AEADBadTagException || error is IllegalArgumentException
+
+        /**
+         * Opens [sealed]. A key that can never be read again is passed to [forget], so the app asks for
+         * it instead of showing it as saved. Other errors may pass, such as the Keystore not being ready
+         * yet, so they leave it alone.
+         */
+        fun readOrForget(sealed: String?, open: (String) -> String, forget: (Throwable) -> Unit): String? {
+            if (sealed == null) return null
+            return runCatching { open(sealed) }.getOrElse { error ->
+                if (isUnreadable(error)) forget(error)
+                null
+            }
+        }
 
         private const val TAG = "ChannelsPlus"
         private const val KEYSTORE = "AndroidKeyStore"
