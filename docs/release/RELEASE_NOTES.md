@@ -40,4 +40,4 @@ If you have 1.0.5 or beta.1, it will be offered as an update by the app itself o
 
 ## Checksum
 
-SHA-256 of `ChannelsPlus-2.0.0-rc.1.apk`: `88351dc8fb987b3415261b2fd3a74f54a1df2879fbc0919bef280087c983d5d4`
+SHA-256 of `ChannelsPlus-2.0.0-rc.1.apk`: `187701bf5b1795bee2ea3edc9ec1bba18c1af005774066ea2b34359a72e37d42`

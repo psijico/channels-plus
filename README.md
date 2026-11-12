@@ -42,14 +42,23 @@ Streaming service rows use US availability from TMDB.
 
 ## Install
 
-1. Download `ChannelsPlus-<version>.apk` from this repo's [Releases](../../releases) page. Each release lists the file's SHA-256 checksum.
-2. Copy it to the TV. Two common ways:
-   - With the [Downloader](https://play.google.com/store/apps/details?id=com.esaba.downloader) app on the TV, open the APK's link.
-   - From a computer with [adb](https://developer.android.com/tools/adb): `adb install ChannelsPlus-<version>.apk`
-3. When Android asks, allow your file manager or Downloader to install unknown apps.
+Download `ChannelsPlus-<version>.apk` from this repo's [Releases](../../releases) page. Each release lists the file's SHA-256 checksum.
+
+### Recommended: adb from a computer
+
+Installing with [adb](https://developer.android.com/tools/adb) keeps the automatic [Home screen setup](#home-screen-setup-projectivy) available. Android 13 and newer block it for apps installed from a downloaded file, and Google TV has no screen to allow it.
+
+1. On the TV, turn on Developer options (Settings > System > About, select **Android TV OS build** seven times), then turn on **USB debugging** or **Wireless debugging** under Developer options.
+2. On the computer, connect: `adb connect <TV IP address>` (accept the prompt on the TV).
+3. Install: `adb install ChannelsPlus-<version>.apk`
 4. Open **Channels+** from the TV's apps list.
 
-On Android 13 and newer, an app installed from a downloaded file (for example with Downloader) can't turn on its accessibility service until you allow it, and Google TV has no screen for that. Channels+ works without it, but the automatic [Home screen setup](#home-screen-setup-projectivy) needs one adb command. See [the switch turns itself back off](#the-home-screen-setup-switch-turns-itself-back-off). Installing with `adb install` avoids this.
+### Or: Downloader on the TV
+
+1. In the [Downloader](https://play.google.com/store/apps/details?id=com.esaba.downloader) app, open the APK's link and allow Downloader to install unknown apps when Android asks.
+2. Open **Channels+** from the TV's apps list.
+
+Everything works, but on Android 13 and newer the Home screen setup switch will turn itself back off. Turn the rows on yourself in Projectivy (the app shows the steps and your row order), or run the one adb command in [Troubleshooting](#the-home-screen-setup-switch-turns-itself-back-off). This only happens at the first install, not with updates.
 
 After that, Channels+ updates itself (see [Updates](#updates)).
 
@@ -123,7 +132,7 @@ Android doesn't let an app turn on or reorder its own home screen rows in Projec
 
 Turn it on from **Home screen setup** in the app, or in Android's Settings > Accessibility. If you'd rather not use it, enable and order the rows yourself in Projectivy's settings.
 
-If the switch turns itself back off, Android is blocking it because the app came from a downloaded file. The Home screen setup screen explains this, and [Troubleshooting](#the-home-screen-setup-switch-turns-itself-back-off) has the fix.
+If the switch turns itself back off, Android is blocking it because the app came from a downloaded file. The Home screen setup screen explains this and lists the steps to turn the rows on yourself in Projectivy, with your rows in order. [Troubleshooting](#the-home-screen-setup-switch-turns-itself-back-off) has the adb fix.
 
 ### API keys and phone setup
 

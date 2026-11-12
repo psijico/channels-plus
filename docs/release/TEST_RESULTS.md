@@ -1,13 +1,13 @@
 # Test results: 2.0.0-rc.1
 
-Build: `fix/rc` at 8ca7ec8 (code); docs committed after. Date: 2026-11-11.
+Build: `fix/rc` at b551a11 (code); docs committed after. Date: 2026-11-11. Unit tests at b551a11: 90 run, 0 failures. The emulator runs below used the build at 8ca7ec8; b551a11 adds only the manual Projectivy guide on Home screen setup, which has not yet been checked on screen.
 
 ## Final artifact
 
 | | |
 |---|---|
 | File | `ChannelsPlus-2.0.0-rc.1.apk` (1,855,336 bytes) |
-| SHA-256 | `88351dc8fb987b3415261b2fd3a74f54a1df2879fbc0919bef280087c983d5d4` |
+| SHA-256 | `187701bf5b1795bee2ea3edc9ec1bba18c1af005774066ea2b34359a72e37d42` |
 | Package / version | `com.stremiochannelsplus.tv`, versionCode 201, versionName 2.0.0-rc.1, minSdk 26, targetSdk 37 |
 | Signature | `apksigner verify`: Verifies, v2 scheme; certificate SHA-256 `70a48ad0d02e8fbe9aeb4f6714279d9a76a5a3b540928014378d164c828e9a3c` (the 1.x key) |
 

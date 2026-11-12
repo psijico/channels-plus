@@ -16,7 +16,8 @@ Release candidate for 2.0.0. Fixes and hardening only; no new features since bet
 - The screen that opens cards in Stremio checks what it is asked to open before it looks anything up with your TMDB key.
 
 **Changes**
-- Home screen setup explains why its switch may turn itself back off on Android 13 and newer (Restricted settings for apps installed from a downloaded file) and how to get around it.
+- Home screen setup explains why its switch may turn itself back off on Android 13 and newer (Restricted settings for apps installed from a downloaded file). While the service is off, it lists the steps to turn the rows on yourself in Projectivy, with your rows in home screen order.
+- The README recommends installing with adb, which keeps Home screen setup available.
 - Live sports is no longer part of the public app.
 
 **Docs**
