@@ -16,7 +16,6 @@ import java.net.SocketTimeoutException
 import java.security.MessageDigest
 import java.security.SecureRandom
 import java.util.concurrent.atomic.AtomicBoolean
-import java.util.concurrent.atomic.AtomicInteger
 import javax.crypto.Cipher
 import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
@@ -38,7 +37,7 @@ internal class LocalPairingServer(
         private const val SERVER_LIFETIME_MS = 5 * 60 * 1000L // 5 minutes
         // Per device, so another device on the network can't end pairing for the viewer's phone.
         private const val MAX_BAD_ATTEMPTS = 5
-        private const val MAX_TOTAL_BAD_ATTEMPTS = 50
+        private const val MAX_TRACKED_BAD_SOURCES = 256
         private val VPN_INTERFACE = Regex("^(tun|tap|ppp|ipsec|wg|utun).*")
         private const val SPORTS_FIELD = """<label for="sports">Sports Streams Premium Key (optional)</label>
     <input type="password" id="sports" placeholder="UUID or link containing UUID" autocomplete="off">"""
@@ -110,7 +109,6 @@ internal class LocalPairingServer(
     private val isRunning = AtomicBoolean(false)
     // Only the server thread reads and writes these.
     private val badAttempts = HashMap<String, Int>()
-    private val totalBadAttempts = AtomicInteger(0)
     private var workerThread: Thread? = null
 
     init {
@@ -130,9 +128,6 @@ internal class LocalPairingServer(
         workerThread = Thread({
             val deadline = System.currentTimeMillis() + SERVER_LIFETIME_MS
             while (isRunning.get() && System.currentTimeMillis() < deadline) {
-                if (totalBadAttempts.get() >= MAX_TOTAL_BAD_ATTEMPTS) {
-                    break
-                }
                 try {
                     val client = serverSocket.accept()
                     try {
@@ -179,10 +174,6 @@ internal class LocalPairingServer(
             return
         }
         val source = remoteIp?.hostAddress.orEmpty()
-        if ((badAttempts[source] ?: 0) >= MAX_BAD_ATTEMPTS) {
-            socket.close()
-            return
-        }
         socket.use { s ->
             s.soTimeout = SOCKET_READ_TIMEOUT_MS
             val input = s.getInputStream()
@@ -223,8 +214,14 @@ internal class LocalPairingServer(
             val providedToken = queryParams["token"]
 
             if (!isValidToken(providedToken)) {
-                badAttempts[source] = (badAttempts[source] ?: 0) + 1
-                totalBadAttempts.incrementAndGet()
+                if ((badAttempts[source] ?: 0) >= MAX_BAD_ATTEMPTS) {
+                    return
+                }
+                // Bound attacker-controlled source tracking. Unknown sources beyond this cap still
+                // cannot stop pairing, and the 128-bit token remains infeasible to guess.
+                if (source in badAttempts || badAttempts.size < MAX_TRACKED_BAD_SOURCES) {
+                    badAttempts[source] = (badAttempts[source] ?: 0) + 1
+                }
                 sendResponse(output, 403, "Forbidden", "text/plain", "Invalid or missing pairing token\n")
                 return
             }

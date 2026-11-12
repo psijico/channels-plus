@@ -131,15 +131,15 @@ class LocalPairingTest {
         }
     }
 
-    @Test fun fiveBadTokensShutOutOnlyThatDevice() {
+    @Test fun fiveBadTokensBlockInvalidTokensButDoNotRejectTheValidPhoneToken() {
         val expired = CountDownLatch(1)
         val server = server(onExpired = { expired.countDown() })
         server.start()
         try {
             repeat(5) { index -> assertEquals("HTTP/1.1 403 Forbidden", get(server, "/?token=wrong$index", from = "127.0.0.2")) }
-            // That device gets no answer now, even with the right token.
-            assertNull(get(server, "/?token=${server.token}", from = "127.0.0.2"))
-            // The viewer's phone still pairs.
+            assertNull(get(server, "/?token=another-wrong-token", from = "127.0.0.2"))
+            // A valid QR token is still accepted, even if an attacker shares the phone's source IP.
+            assertEquals("HTTP/1.1 200 OK", get(server, "/?token=${server.token}", from = "127.0.0.2"))
             assertEquals("HTTP/1.1 200 OK", get(server, "/?token=${server.token}", from = "127.0.0.1"))
             assertFalse(expired.await(300, TimeUnit.MILLISECONDS))
         } finally {
@@ -147,14 +147,15 @@ class LocalPairingTest {
         }
     }
 
-    @Test fun manyBadTokensFromManyDevicesExpireTheServer() {
+    @Test fun manyBadTokensFromManyDevicesCannotStopThePairingServer() {
         val expired = CountDownLatch(1)
         val server = server(onExpired = { expired.countDown() })
         server.start()
         try {
             for (device in 2..11) repeat(5) { get(server, "/?token=wrong$it", from = "127.0.0.$device") }
-            assertTrue(expired.await(3, TimeUnit.SECONDS))
-            assertFalse(canConnect(server.port))
+            assertFalse(expired.await(300, TimeUnit.MILLISECONDS))
+            assertEquals("HTTP/1.1 200 OK", get(server, "/?token=${server.token}", from = "127.0.0.1"))
+            assertTrue(canConnect(server.port))
         } finally {
             server.stop()
         }
