@@ -19,6 +19,7 @@ import app.channelsplus.tmdb.TmdbCardMetadataCache
 import app.channelsplus.tmdb.TmdbCardDetails
 import app.channelsplus.tmdb.TmdbClient
 import app.channelsplus.tmdb.TmdbTitle
+import app.channelsplus.tmdb.mapBounded
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -86,9 +87,7 @@ class HomePublisher(
                         // An empty list would delete the row's cards, and a launcher may then drop the row.
                         val titles = fetch(row).ifEmpty { error("No titles") }
                         row.source.mediaType?.let { media -> ratings.prepare(media, titles.map(TmdbTitle::id)) }
-                        val detailsById = titles.associate { title ->
-                            title.id to metadataSession.details(title.media, title.id)
-                        }
+                        val detailsById = metadataSession.detailsFor(titles)
                         row.source.mediaType?.let { media ->
                             val logoPaths = if (style == app.channelsplus.data.CardStyle.GoogleTv) {
                                 detailsById.mapNotNull { (id, details) -> details?.logoPath?.let { id to it } }.toMap()
@@ -157,17 +156,30 @@ private class TmdbCardMetadataSession(
     private val cache: TmdbCardMetadataCache,
 ) {
     private val deadline = System.currentTimeMillis() + PASS_TIME_LIMIT_MS
+    private val stateLock = Any()
     private val failedTitles = mutableSetOf<String>()
     private var requests = 0
     private var consecutiveFailures = 0
     private var stopped = false
 
+    fun detailsFor(titles: List<TmdbTitle>): Map<Long, TmdbCardDetails?> =
+        mapBounded(titles, MAX_CONCURRENT_REQUESTS) { title ->
+            title.id to details(title.media, title.id)
+        }.toMap()
+
     fun details(media: app.channelsplus.catalog.MediaType, id: Long): TmdbCardDetails? {
         val cached = cache.get(media, id)
         if (!cache.needsFetch(media, id)) return cached
         val key = "${media.tmdbPath}:$id"
-        if (key in failedTitles || stopped || requests >= MAX_REQUESTS_PER_PASS || System.currentTimeMillis() >= deadline) return cached
-        requests++
+        val reserved = synchronized(stateLock) {
+            if (key in failedTitles || stopped || requests >= MAX_REQUESTS_PER_PASS || System.currentTimeMillis() >= deadline) {
+                false
+            } else {
+                requests++
+                true
+            }
+        }
+        if (!reserved) return cached
         val append = if (media == app.channelsplus.catalog.MediaType.Movie) "images,release_dates" else "images,content_ratings"
         return runCatching {
             val response = tmdb.get(
@@ -176,19 +188,22 @@ private class TmdbCardMetadataSession(
             )
             val details = TmdbCardMetadata.parseDetails(response, media) ?: TmdbCardDetails()
             cache.store(media, id, details)
-            consecutiveFailures = 0
+            synchronized(stateLock) { consecutiveFailures = 0 }
             details
         }.onFailure {
-            failedTitles += key
-            consecutiveFailures++
-            if (consecutiveFailures >= MAX_CONSECUTIVE_FAILURES) stopped = true
+            synchronized(stateLock) {
+                failedTitles += key
+                consecutiveFailures++
+                if (consecutiveFailures >= MAX_CONSECUTIVE_FAILURES) stopped = true
+            }
             Log.w(TAG, "TMDB card metadata request failed: ${it.javaClass.simpleName}")
         }.getOrNull() ?: cached
     }
 
     private companion object {
         const val TAG = "ChannelsPlusPublish"
-        const val MAX_REQUESTS_PER_PASS = 180
+        const val MAX_REQUESTS_PER_PASS = 60
+        const val MAX_CONCURRENT_REQUESTS = 4
         const val MAX_CONSECUTIVE_FAILURES = 3
         const val PASS_TIME_LIMIT_MS = 5L * 60L * 1000L
     }

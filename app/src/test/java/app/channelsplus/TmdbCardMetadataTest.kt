@@ -5,14 +5,34 @@ import app.channelsplus.tmdb.TmdbCardMetadata
 import app.channelsplus.tmdb.TmdbCardMetadataCache
 import app.channelsplus.tmdb.TmdbCardDetails
 import app.channelsplus.tmdb.TmdbLogoCandidate
+import app.channelsplus.tmdb.mapBounded
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.nio.file.Files
+import java.util.concurrent.atomic.AtomicInteger
 
 class TmdbCardMetadataTest {
+    @Test
+    fun metadataRequestsUseBoundedConcurrencyAndPreserveTitleOrder() {
+        val active = AtomicInteger()
+        val peak = AtomicInteger()
+        val result = mapBounded((1..12).toList(), maxConcurrency = 4) { value ->
+            val now = active.incrementAndGet()
+            peak.updateAndGet { old -> maxOf(old, now) }
+            try {
+                Thread.sleep(25)
+                value * 2
+            } finally {
+                active.decrementAndGet()
+            }
+        }
+        assertEquals((1..12).map { it * 2 }, result)
+        assertTrue(peak.get() in 2..4)
+    }
+
     @Test
     fun prefersEnglishLogoThenHighestVoteAverage() {
         assertEquals(

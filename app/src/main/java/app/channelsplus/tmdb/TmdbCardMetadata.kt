@@ -125,6 +125,7 @@ class TmdbCardMetadataCache(private val file: File, private val now: () -> Long 
     private val json = Json { ignoreUnknownKeys = true }
     private val entries = HashMap<String, Entry>()
 
+    @Synchronized
     fun load() {
         entries.clear()
         runCatching {
@@ -132,18 +133,22 @@ class TmdbCardMetadataCache(private val file: File, private val now: () -> Long 
         }.onFailure { entries.clear() }
     }
 
+    @Synchronized
     fun get(media: MediaType, id: Long): TmdbCardDetails? = entries[key(media, id)]?.details
 
+    @Synchronized
     fun needsFetch(media: MediaType, id: Long): Boolean {
         val entry = entries[key(media, id)] ?: return true
         val ttl = if (entry.details?.logoPath == null) MISSING_TTL_MS else FOUND_TTL_MS
         return now() - entry.fetchedAt >= ttl
     }
 
+    @Synchronized
     fun store(media: MediaType, id: Long, details: TmdbCardDetails?) {
         entries[key(media, id)] = Entry(now(), details)
     }
 
+    @Synchronized
     fun save() {
         val bounded = entries.entries.sortedByDescending { it.value.fetchedAt }.take(MAX_ENTRIES).associate { it.key to it.value }
         file.parentFile?.mkdirs()
