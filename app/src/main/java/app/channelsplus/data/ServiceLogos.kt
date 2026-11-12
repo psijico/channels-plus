@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.Log
 import app.channelsplus.catalog.Catalog
 import app.channelsplus.catalog.StreamingService
+import app.channelsplus.ratings.BoundedImageLoader
 import app.channelsplus.tmdb.TmdbClient
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -15,7 +16,6 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import java.io.File
-import java.net.URL
 
 /** Streaming service logos from TMDB, downloaded once with the viewer's key and kept on the device. */
 class ServiceLogos(context: Context, private val tmdb: TmdbClient) {
@@ -32,7 +32,7 @@ class ServiceLogos(context: Context, private val tmdb: TmdbClient) {
             val paths = listOf("movie", "tv").fold(emptyMap<String, String>()) { found, type -> found + logoPaths(type) }
             for (service in missing) {
                 val path = paths[service.tmdbProviderIds.substringBefore('|')] ?: continue
-                val bytes = TmdbClient.fetch(URL("${TmdbClient.IMAGE_BASE_URL}/w154$path"))
+                val bytes = BoundedImageLoader.downloadBytes("${TmdbClient.IMAGE_BASE_URL}/w154$path", TMDB_IMAGE_HOST)
                 val target = fileFor(service).apply { parentFile?.mkdirs() }
                 File(target.path + ".tmp").apply { writeBytes(bytes) }.renameTo(target)
             }
@@ -58,6 +58,7 @@ class ServiceLogos(context: Context, private val tmdb: TmdbClient) {
 
     companion object {
         private const val TAG = "ChannelsPlus"
+        private const val TMDB_IMAGE_HOST = "image.tmdb.org"
 
         /** Where a service's logo is kept, whether or not it has been downloaded yet. */
         fun file(context: Context, serviceKey: String): File =

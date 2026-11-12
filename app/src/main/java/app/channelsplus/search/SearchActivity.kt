@@ -1,7 +1,6 @@
 package app.channelsplus.search
 
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.os.Bundle
 import android.util.Log
 import androidx.activity.ComponentActivity
@@ -45,11 +44,10 @@ import androidx.compose.ui.unit.dp
 import app.channelsplus.ChannelsPlusApp
 import app.channelsplus.catalog.MediaType
 import app.channelsplus.publish.OpenInStremioActivity
+import app.channelsplus.ratings.BoundedImageLoader
 import app.channelsplus.tmdb.TmdbSearch
 import app.channelsplus.tmdb.TmdbTitle
 import app.channelsplus.ui.theme.ChannelsPlusTheme
-import java.net.HttpURLConnection
-import java.net.URL
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -163,30 +161,8 @@ private fun SearchPoster(path: String?, modifier: Modifier = Modifier) {
 }
 
 private fun fetchPoster(path: String): Bitmap? = runCatching {
-    val connection = (URL("https://image.tmdb.org/t/p/w342$path").openConnection() as HttpURLConnection).apply {
-        connectTimeout = 8_000
-        readTimeout = 8_000
-    }
-    try {
-        if (connection.responseCode !in 200..299) return null
-        val bytes = connection.inputStream.use { input ->
-            val output = java.io.ByteArrayOutputStream()
-            val buffer = ByteArray(8192)
-            var total = 0
-            while (true) {
-                val count = input.read(buffer)
-                if (count < 0) break
-                total += count
-                if (total > MAX_POSTER_BYTES) return null
-                output.write(buffer, 0, count)
-            }
-            output.toByteArray()
-        }
-        BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-    } finally {
-        connection.disconnect()
-    }
+    BoundedImageLoader.downloadBitmap("https://image.tmdb.org/t/p/w342$path", TMDB_IMAGE_HOST)
 }.onFailure { Log.w(TAG, "Search poster failed: ${it.javaClass.simpleName}") }.getOrNull()
 
-private const val MAX_POSTER_BYTES = 4 * 1024 * 1024
+private const val TMDB_IMAGE_HOST = "image.tmdb.org"
 private const val TAG = "ChannelsPlusSearch"

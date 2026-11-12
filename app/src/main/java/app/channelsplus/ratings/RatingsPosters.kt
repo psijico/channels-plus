@@ -2,7 +2,6 @@ package app.channelsplus.ratings
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
 import android.graphics.Color
@@ -22,8 +21,6 @@ import app.channelsplus.tmdb.TmdbClient
 import java.io.File
 import java.io.IOException
 import java.io.OutputStream
-import java.net.HttpURLConnection
-import java.net.URL
 import kotlin.math.roundToInt
 
 /** One bounded refresh pass. All network and bitmap work is performed by the publisher's IO thread. */
@@ -131,22 +128,7 @@ class RatingsPosters private constructor(
     }
 
     private fun downloadBitmap(artUrl: String): Bitmap {
-        val connection = (URL(artUrl).openConnection() as HttpURLConnection).apply {
-            connectTimeout = CONNECT_TIMEOUT_MS
-            readTimeout = READ_TIMEOUT_MS
-        }
-        try {
-            check(connection.responseCode in 200..299) { "Poster download failed" }
-            val decoded = connection.inputStream.use { BitmapFactory.decodeStream(it) }
-                ?: error("Poster could not be decoded")
-            return try {
-                decoded.copy(Bitmap.Config.ARGB_8888, true) ?: error("Poster could not be copied")
-            } finally {
-                decoded.recycle()
-            }
-        } finally {
-            connection.disconnect()
-        }
+        return BoundedImageLoader.downloadBitmap(artUrl, TMDB_IMAGE_HOST)
     }
 
     private fun drawBadges(poster: Bitmap, badges: List<Badge>) {
@@ -359,8 +341,7 @@ class RatingsPosters private constructor(
         private const val RENDERS_PER_ROW = 15
         private const val PASS_TIME_LIMIT_MS = 5L * 60L * 1000L
         private const val MAX_DIRECTORY_BYTES = 256L * 1024L * 1024L
-        private const val CONNECT_TIMEOUT_MS = 10_000
-        private const val READ_TIMEOUT_MS = 15_000
+        private const val TMDB_IMAGE_HOST = "image.tmdb.org"
         private const val JPEG_QUALITY = 85
         // The Google TV banner's shade: dark enough for white scores, light enough to see the photo through.
         private const val BANNER_ALPHA = 150
