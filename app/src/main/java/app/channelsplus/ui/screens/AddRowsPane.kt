@@ -40,6 +40,7 @@ import androidx.compose.ui.zIndex
 import app.channelsplus.catalog.Catalog
 import app.channelsplus.catalog.RowDefinition
 import app.channelsplus.catalog.RowGroup
+import app.channelsplus.setup.SetupRowSelection
 import app.channelsplus.ui.RowArt
 import app.channelsplus.ui.components.SectionLabel
 import app.channelsplus.ui.tileColor
@@ -55,7 +56,12 @@ private val TileShape = RoundedCornerShape(20.dp)
  * which is also their order on the home screen.
  */
 @Composable
-fun AddRowsPane(pickedIds: List<String>, onToggle: (String) -> Unit, onAddToHomeScreen: () -> Unit) {
+internal fun AddRowsPane(
+    pickedIds: List<String>,
+    progress: SetupRowSelection.Progress?,
+    onToggle: (String) -> Unit,
+    onAddToHomeScreen: () -> Unit,
+) {
     val order = remember(pickedIds) { pickedIds.withIndex().associate { (index, id) -> id to index + 1 } }
     LazyVerticalGrid(
         columns = GridCells.Fixed(3),
@@ -91,7 +97,7 @@ fun AddRowsPane(pickedIds: List<String>, onToggle: (String) -> Unit, onAddToHome
                 enabled = pickedIds.isNotEmpty(),
                 modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
             ) {
-                Text("Add to home screen")
+                Text(SetupRowSelection.addButtonLabel(progress))
             }
         }
     }

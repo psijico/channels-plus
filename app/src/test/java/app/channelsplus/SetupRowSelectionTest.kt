@@ -34,6 +34,12 @@ class SetupRowSelectionTest {
         assertEquals(true, SetupRowSelection.manualSteps.any { it.contains("Visible") })
     }
 
+    @Test fun addButtonCountsRowsWhileTheyGoOut() {
+        assertEquals("Add to home screen", SetupRowSelection.addButtonLabel(null))
+        assertEquals("Adding rows…", SetupRowSelection.addButtonLabel(SetupRowSelection.Progress(0, 0)))
+        assertEquals("Adding rows… 3 of 17", SetupRowSelection.addButtonLabel(SetupRowSelection.Progress(3, 17)))
+    }
+
     @Test fun unavailableSetupExplainsWhyAndNamesSkippedRows() {
         assertEquals(
             "Publishing finished. Projectivy is not installed, so Channels+ skipped Projectivy arrangement. Could not publish: Sports.",

@@ -31,6 +31,16 @@ internal object SetupRowSelection {
             "choose its move button, move it with Up and Down, then press Back.",
     )
 
+    /** How far "Add to home screen" has got. The total counts Search and is 0 until the rows are known. */
+    data class Progress(val done: Int, val total: Int)
+
+    /** Publishing many rows takes a minute or more, so the button counts them instead of looking idle. */
+    fun addButtonLabel(progress: Progress?): String = when {
+        progress == null -> "Add to home screen"
+        progress.total == 0 -> "Adding rows…"
+        else -> "Adding rows… ${progress.done} of ${progress.total}"
+    }
+
     fun unavailableMessage(
         projectivyInstalled: Boolean,
         serviceEnabled: Boolean,

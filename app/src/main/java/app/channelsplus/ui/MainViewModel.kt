@@ -45,6 +45,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 class MainViewModel(
@@ -144,8 +145,15 @@ class MainViewModel(
         context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
+    private val _setupProgress = MutableStateFlow<SetupRowSelection.Progress?>(null)
+    /** Rows published so far while "Add to home screen" runs; null when it isn't running. */
+    internal val setupProgress = _setupProgress.asStateFlow()
+
     /** An explicit user action: publish first, then ask the service to arrange the rows. */
     fun setupHomeScreen() {
+        // Another press while rows are still going out would only queue a second full run.
+        if (_setupProgress.value != null) return
+        _setupProgress.value = SetupRowSelection.Progress(0, 0)
         // This publish covers any pending one from changes made just before.
         PublishScheduler.cancelSoon(context)
         viewModelScope.launch {
@@ -154,6 +162,7 @@ class MainViewModel(
                     it.source == app.channelsplus.catalog.RowSource.Sports ||
                         TmdbCatalog.request(it.source, 1) != null
                 }
+            _setupProgress.value = SetupRowSelection.Progress(0, selected.size + 1)
             val projectivyInstalled = ProjectivySetupService.isInstalled(context)
             val serviceEnabled = projectivyInstalled && ProjectivySetupService.isEnabled(context)
             val serviceReady = serviceEnabled && ProjectivySetupService.isReady(context)
@@ -161,6 +170,7 @@ class MainViewModel(
             val outcomes = mutableMapOf<String, Boolean>()
             publisher.publishAll { title, success ->
                 outcomes[title] = success
+                _setupProgress.update { it?.copy(done = it.done + 1) }
                 if (canShowProgress) ProjectivySetupService.reportPublishedRow(title, success)
             }
 
@@ -208,7 +218,7 @@ class MainViewModel(
                     ).show()
                 }
             }
-        }
+        }.invokeOnCompletion { _setupProgress.value = null }
     }
 
     init {

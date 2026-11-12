@@ -81,6 +81,7 @@ fun MainScreen(viewModel: MainViewModel) {
     val savedKeys by viewModel.savedKeys.collectAsStateWithLifecycle()
     val logos by viewModel.logos.collectAsStateWithLifecycle()
     val publishStatus by viewModel.publishStatus.collectAsStateWithLifecycle()
+    val setupProgress by viewModel.setupProgress.collectAsStateWithLifecycle()
     val projectivyEnabled by viewModel.projectivyEnabled.collectAsStateWithLifecycle()
     val projectivyInstalled by viewModel.projectivyInstalled.collectAsStateWithLifecycle()
     val phonePairing by viewModel.phonePairing.collectAsStateWithLifecycle()
@@ -174,6 +175,7 @@ fun MainScreen(viewModel: MainViewModel) {
                         }
                         Section.Add -> AddRowsPane(
                             pickedIds = currentRows.orEmpty().map { it.id },
+                            progress = setupProgress,
                             onToggle = viewModel::toggleRow,
                             onAddToHomeScreen = viewModel::setupHomeScreen,
                         )
