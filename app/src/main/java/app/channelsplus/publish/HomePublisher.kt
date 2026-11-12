@@ -202,7 +202,8 @@ private class TmdbCardMetadataSession(
 
     private companion object {
         const val TAG = "ChannelsPlusPublish"
-        const val MAX_REQUESTS_PER_PASS = 60
+        // Enough for the title logos on a typical first publish; rows only refresh every 6 hours.
+        const val MAX_REQUESTS_PER_PASS = 180
         const val MAX_CONCURRENT_REQUESTS = 4
         const val MAX_CONSECUTIVE_FAILURES = 3
         const val PASS_TIME_LIMIT_MS = 5L * 60L * 1000L
