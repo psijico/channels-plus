@@ -18,6 +18,7 @@ This product uses the TMDB API but is not endorsed or certified by TMDB.
 - [Getting your keys](#getting-your-keys)
 - [Privacy and security](#privacy-and-security)
 - [Troubleshooting](#troubleshooting)
+- [Known issues](#known-issues)
 - [Building from source](#building-from-source)
 - [Useful links](#useful-links)
 - [Credits](#credits)
@@ -35,16 +36,20 @@ This product uses the TMDB API but is not endorsed or certified by TMDB.
 
 Channels+ publishes standard Android TV home screen channels. It's built and tested with Projectivy Launcher, and the automatic row setup only works there. Other launchers that show third-party channels may work, but you arrange the rows yourself.
 
+**Android versions.** Channels+ installs on Android 8.0 (API 26) and newer. It has been tested on an Android TV 14 emulator and on an onn Google TV streaming device. The automatic Home screen setup turns rows on with any supported version, but it can only put them in order on Android 13 and newer; on older versions, order them in Projectivy's settings.
+
 Streaming service rows use US availability from TMDB.
 
 ## Install
 
-1. Download `channels-plus-<version>.apk` from this repo's [Releases](../../releases) page.
+1. Download `ChannelsPlus-<version>.apk` from this repo's [Releases](../../releases) page. Each release lists the file's SHA-256 checksum.
 2. Copy it to the TV. Two common ways:
    - With the [Downloader](https://play.google.com/store/apps/details?id=com.esaba.downloader) app on the TV, open the APK's link.
-   - From a computer with [adb](https://developer.android.com/tools/adb): `adb install channels-plus-<version>.apk`
+   - From a computer with [adb](https://developer.android.com/tools/adb): `adb install ChannelsPlus-<version>.apk`
 3. When Android asks, allow your file manager or Downloader to install unknown apps.
 4. Open **Channels+** from the TV's apps list.
+
+On Android 13 and newer, an app installed from a downloaded file (for example with Downloader) can't turn on its accessibility service until you allow it, and Google TV has no screen for that. Channels+ works without it, but the automatic [Home screen setup](#home-screen-setup-projectivy) needs one adb command. See [the switch turns itself back off](#the-home-screen-setup-switch-turns-itself-back-off). Installing with `adb install` avoids this.
 
 After that, Channels+ updates itself (see [Updates](#updates)).
 
@@ -118,12 +123,14 @@ Android doesn't let an app turn on or reorder its own home screen rows in Projec
 
 Turn it on from **Home screen setup** in the app, or in Android's Settings > Accessibility. If you'd rather not use it, enable and order the rows yourself in Projectivy's settings.
 
+If the switch turns itself back off, Android is blocking it because the app came from a downloaded file. The Home screen setup screen explains this, and [Troubleshooting](#the-home-screen-setup-switch-turns-itself-back-off) has the fix.
+
 ### API keys and phone setup
 
 **API keys** holds your TMDB key (required) and your MDBList key (optional).
 
 - Keys are encrypted on the TV and never shown again after saving.
-- **Set up from phone** shows a QR code. Scan it with a phone on the same Wi-Fi to open a page where you type or paste keys. Keys are encrypted before they leave the phone. The code stops working once keys are saved, after 5 minutes, or after 5 bad attempts.
+- **Set up from phone** shows a QR code. Scan it with a phone on the same Wi-Fi to open a page where you type or paste keys. Keys are encrypted before they leave the phone. The code stops working once keys are saved or after 5 minutes. A device that tries 5 wrong codes is shut out, and the code stops working after 50 wrong tries in all.
 
 ### Updates
 
@@ -154,13 +161,26 @@ The free tier allows a limited number of requests a day. Channels+ fetches score
 
 - No API keys are built into the app. Each viewer uses their own, encrypted on the TV with a key from the Android Keystore that never leaves the device.
 - Keys are never shown after saving, never written to logs and never included in backups (app backup is off).
-- Phone setup works only on your local network, with a one-time QR code that expires after 5 minutes.
+- Phone setup works only on your local network, with a one-time QR code that expires after 5 minutes. Keys are encrypted on the phone, but the setup page itself loads over plain HTTP, so someone actively tampering with your Wi-Fi could change it. On a network you don't trust, type the keys on the TV instead.
 - Channels+ has no accounts, analytics or ads. It only contacts TMDB, MDBList (if you add a key) and its update server.
 - An update installs only if the file matches its checksum and is signed with the same key as the installed app.
 
 ## Troubleshooting
 
 **The rows don't show up in Projectivy.** Open Channels+ and choose **Your rows > Update now**. If **Channels+ Home screen setup** is off, turn it on, or enable the rows yourself in Projectivy's channel settings.
+
+#### The Home screen setup switch turns itself back off
+
+On Android 13 and newer, Android's Restricted settings block accessibility services for apps installed from a downloaded file, such as with Downloader. Phones let you allow it from App info, but Google TV has no such screen, so the switch just turns back off. This happens once per install, not on every update, and the fix stays in place through updates. Uninstalling and installing again with Downloader brings it back.
+
+Either:
+
+- Turn the rows on and order them yourself in Projectivy's settings. Everything else in Channels+ works the same.
+- Or, from a computer with [adb](https://developer.android.com/tools/adb) connected to the TV, run this once, then turn the switch on again:
+
+  ```
+  adb shell appops set com.stremiochannelsplus.tv ACCESS_RESTRICTED_SETTINGS allow
+  ```
 
 **A row's logo doesn't change.** Projectivy keeps a row's logo from when the row was first created. Remove the row in Channels+, choose Update now, then add it again.
 
@@ -173,6 +193,15 @@ The free tier allows a limited number of requests a day. Channels+ fetches score
 **An update won't install.** Allow Channels+ to install unknown apps when Android asks. Some TVs put that setting under Settings > Security.
 
 **The home screen changed back to the stock Google TV launcher.** That's Projectivy losing its home screen takeover, not Channels+. Open Projectivy once, or check its settings for the takeover options.
+
+## Known issues
+
+- **Home screen setup is blocked for Downloader installs** on Android 13 and newer. See [above](#the-home-screen-setup-switch-turns-itself-back-off).
+- **Rows aren't reordered on Android 12 and older.** Home screen setup turns them on; order them in Projectivy.
+- **The setup progress screen doesn't block the remote.** Pressing buttons while it works may interrupt it. If it stops, choose Update now again.
+- **Projectivy keeps a row's first logo.** See [above](#troubleshooting).
+- **Phone setup uses plain HTTP on your network.** See [Privacy and security](#privacy-and-security).
+- **Streaming service rows are US only.** They use TMDB's US availability.
 
 ## Building from source
 
