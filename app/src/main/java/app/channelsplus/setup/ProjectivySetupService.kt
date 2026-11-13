@@ -47,19 +47,19 @@ class ProjectivySetupService : AccessibilityService() {
                 var plan = memory.plan(rows)
                 if (plan.turnOn.size < rows.size) {
                     val row = rows.first { it !in plan.turnOn }
-                    when (checkRemembered(row, first = row == rows.first())) {
+                    val look = lookAtRows(row, first = row == rows.first(), count = rows.size)
+                    if (!look.found) {
                         // Projectivy lost its settings, so start over.
-                        Remembered.Missing -> {
-                            Log.i(TAG, "Remembered rows are not on the home screen; setting up every row")
-                            memory.forget()
-                            plan = memory.plan(rows)
+                        Log.i(TAG, "Remembered rows are not on the home screen; setting up every row")
+                        memory.forget()
+                        plan = memory.plan(rows)
+                    } else {
+                        // Rows moved or hidden in Projectivy are put back.
+                        val checked = SetupMemory.reconcile(plan, rows, look.shown, look.firstInPlace)
+                        if (checked != plan) {
+                            Log.i(TAG, "Home screen differs from the last setup: turn on ${checked.turnOn.size - plan.turnOn.size} more, arrange from ${checked.arrangeFrom}")
                         }
-                        // Rows were moved in Projectivy, so check every row's place.
-                        Remembered.OutOfPlace -> {
-                            Log.i(TAG, "$row is no longer at the top of the rows; arranging every row")
-                            plan = plan.copy(arrangeFrom = 0)
-                        }
-                        Remembered.Shown -> Unit
+                        plan = checked
                     }
                 }
                 Log.i(TAG, "Home screen setup plan: turn on ${plan.turnOn.size} of ${rows.size}, arrange from ${plan.arrangeFrom}")
@@ -123,30 +123,45 @@ class ProjectivySetupService : AccessibilityService() {
         overlay = null
     }
 
-    private enum class Remembered { Shown, OutOfPlace, Missing }
+    /** What the home screen shows from [row] down; [firstInPlace] only means something for the first row. */
+    private class Look(val found: Boolean, val firstInPlace: Boolean, val shown: List<String>)
 
     /**
-     * Whether [row], which an earlier run set up, still shows on the Projectivy home screen. The
-     * [first] row should also still sit right under Continue Watching, or at the top without it.
+     * Looks at the Projectivy home screen from [row], which an earlier run set up, down through
+     * [count] rows. The [first] row should still sit right under Continue Watching, or at the top
+     * without it. Only Up and Down move the focus here; nothing is opened.
      */
-    private fun checkRemembered(row: String, first: Boolean): Remembered = try {
+    private fun lookAtRows(row: String, first: Boolean, count: Int): Look = try {
         goHome()
         enterRail()
-        when {
-            !focusHeader(row) -> {
-                Log.i(TAG, "Looked for $row; rows on screen: ${names().joinToString(" | ")}; focused: ${focusedName()}")
-                Remembered.Missing
-            }
-            !first -> Remembered.Shown
-            else -> {
+        if (!focusHeader(row)) {
+            Log.i(TAG, "Looked for $row; rows on screen: ${names().joinToString(" | ")}; focused: ${focusedName()}")
+            Look(found = false, firstInPlace = false, shown = emptyList())
+        } else {
+            var inPlace = true
+            if (first) {
                 press(GLOBAL_ACTION_DPAD_UP)
                 val above = focusedName()
-                if (above == row || above == ProjectivyRowOrder.CONTINUE_WATCHING) Remembered.Shown else Remembered.OutOfPlace
+                inPlace = above == row || above == ProjectivyRowOrder.CONTINUE_WATCHING
+                if (above != row) press(GLOBAL_ACTION_DPAD_DOWN)
             }
+            Look(found = true, firstInPlace = inPlace, shown = namesDown(count))
         }
     } catch (error: SetupStopped) {
         Log.i(TAG, "Could not look for $row: ${error.message}")
-        Remembered.Missing
+        Look(found = false, firstInPlace = false, shown = emptyList())
+    }
+
+    /** Up to [count] row names from the focused header down, pressing Down until the rail ends. */
+    private fun namesDown(count: Int): List<String> {
+        val seen = listOfNotNull(focusedName()).toMutableList()
+        var unchanged = 0
+        while (seen.size < count && unchanged < MAX_UNCHANGED_PRESSES) {
+            press(GLOBAL_ACTION_DPAD_DOWN)
+            val name = focusedName()
+            if (name == null || name == seen.lastOrNull()) unchanged++ else { unchanged = 0; seen += name }
+        }
+        return seen
     }
 
     private fun turnOnRows(rows: List<String>, turnOn: List<String>, memory: SetupMemory) {

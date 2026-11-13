@@ -53,6 +53,37 @@ class SetupMemoryTest {
         assertEquals(2, plan.arrangeFrom)
     }
 
+    @Test fun theHomeScreenMatchingMemoryChangesNothing() {
+        val plan = SetupMemory.plan(rows, channels, channels, rows)
+
+        assertEquals(plan, SetupMemory.reconcile(plan, rows, rows + "TV Apps", firstInPlace = true))
+    }
+
+    @Test fun aRowMovedInProjectivyIsArrangedAgainFromThere() {
+        val plan = SetupMemory.plan(rows, channels, channels, rows)
+        val moved = listOf("Search", "Netflix Shows", "Popular Movies")
+
+        val checked = SetupMemory.reconcile(plan, rows, moved, firstInPlace = true)
+
+        assertEquals(emptyList<String>(), checked.turnOn)
+        assertEquals(1, checked.arrangeFrom)
+    }
+
+    @Test fun aRowHiddenInProjectivyIsTurnedOnAgain() {
+        val plan = SetupMemory.plan(rows, channels, channels, rows)
+
+        val checked = SetupMemory.reconcile(plan, rows, listOf("Search", "Popular Movies", "TV Apps"), firstInPlace = true)
+
+        assertEquals(listOf("Netflix Shows"), checked.turnOn)
+        assertEquals(2, checked.arrangeFrom)
+    }
+
+    @Test fun theFirstRowOutOfPlaceArrangesEveryRow() {
+        val plan = SetupMemory.plan(rows, channels, channels, rows)
+
+        assertEquals(0, SetupMemory.reconcile(plan, rows, rows, firstInPlace = false).arrangeFrom)
+    }
+
     @Test fun aRowWithoutAChannelYetIsNeverSkipped() {
         val plan = SetupMemory.plan(rows, channels - "Netflix Shows", channels, rows)
 

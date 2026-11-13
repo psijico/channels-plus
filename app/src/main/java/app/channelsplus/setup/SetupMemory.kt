@@ -59,5 +59,17 @@ internal class SetupMemory(context: Context) {
             val inPlace = rows.zip(doneOrder).takeWhile { (row, done) -> row == done && row !in turnOn }.size
             return Plan(turnOn, inPlace)
         }
+
+        /**
+         * Corrects [plan] with what the home screen shows: [shown] is the row names from the first
+         * remembered row down, and [firstInPlace] says whether that row still sits under Continue
+         * Watching. Rows missing from the screen are turned on again; arranging starts at the first
+         * row out of order, so rows moved or hidden in Projectivy are put back.
+         */
+        fun reconcile(plan: Plan, rows: List<String>, shown: List<String>, firstInPlace: Boolean): Plan {
+            val missing = rows.filter { it !in shown && it !in plan.turnOn }
+            val inOrder = if (firstInPlace) rows.zip(shown).takeWhile { (row, seen) -> row == seen }.size else 0
+            return Plan(plan.turnOn + missing, minOf(plan.arrangeFrom, inOrder))
+        }
     }
 }
