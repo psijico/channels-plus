@@ -1,5 +1,19 @@
 # Changelog
 
+## 2.0.1 (versionCode 202)
+
+Faster Home screen setup and quicker publishing. Builds on 2.0.0-rc.1.
+
+**Changes**
+- Home screen setup remembers the rows it has already turned on and arranged in Projectivy. Update now only sets up rows that are new, re-added or out of place, so with nothing new it finishes in about a minute instead of many minutes.
+- Before skipping a row, setup checks the Projectivy home screen. Rows that were hidden or moved in Projectivy are turned back on and put back in order. If Projectivy has lost its settings, every row is set up again.
+- Add to home screen shows its progress ("Adding rows… 3 of 17") while rows publish, instead of looking like nothing happened. Pressing it again while it runs does nothing.
+- Title details for cards (logos, genres, runtimes) are fetched four at a time, so a first publish of many rows is much faster.
+
+**Security**
+- Phone setup: wrong codes from other devices on the network can no longer end your phone's setup early.
+- Card art, search posters and service logos only load from TMDB's image server, with limits on their download and image size.
+
 ## 2.0.0-rc.1 (versionCode 201)
 
 Release candidate for 2.0.0. Fixes and hardening only; no new features since beta.1.
