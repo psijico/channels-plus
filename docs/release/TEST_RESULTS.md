@@ -1,3 +1,21 @@
+# Test results: 2.0.2
+
+Released build: `main` at 645c308 (tag `v2.0.2`). Date: 2026-11-12. Only layout changed since 2.0.1; the 2.0.1 and rc.1 results below still apply to everything else.
+
+| Check | Result |
+|---|---|
+| Artifact | `ChannelsPlus-2.0.2.apk`, 1,871,716 bytes, SHA-256 `c2cee7c930361e3a2eef14b52383fb47e8e45479f0bdebf662215932d1d51431`, versionCode 203, certificate `70a48ad0…9a3c` |
+| Personal artifact | `ChannelsPlus-2.0.2-personal.apk`, versionName 2.0.2-personal, SHA-256 `75722c05565e9494d7fa88e5540fba516bd68a4c575675d8ece087916e5f4d65`, same certificate |
+| Unit tests / Lint | PASS: 105 tests, 0 failures; lint 0 errors |
+| Public dex has no Sports client (`highfly`) | PASS (personal: present, as intended) |
+| Secrets in git history and tree | PASS: none found |
+| Codex review of 645c308 | APPROVE, no findings |
+| Clipping reproduced (emulator at the onn's font_scale 1.15; onn is 3840x2160 at 640 dpi = same 960x540 dp) | Before: lists cut 27dp from top and bottom, menu header scrolled away. After: fixed |
+| Emulator layout at font_scale 1.0, 1.15 and 1.3 | PASS: main screen, Add rows, Home screen setup, API keys, Cards, About, welcome screen, Set up from phone, Search |
+| Signed 2.0.2 installed over signed 2.0.1 on the emulator | PASS: settings and rows kept, opens normally |
+| Live feeds | `/version.json` 203 / 2.0.2 and `/personal/version.json` 203 / 2.0.2-personal; both APKs downloaded with matching SHA-256 |
+| On the onn | UNVERIFIED by agents (owner to reinstall or update) |
+
 # Test results: 2.0.1
 
 Released build: `main` at 4b547b5 (tag `v2.0.1`). Date: 2026-11-12. The rc.1 results further down still apply to everything 2.0.1 didn't change.
