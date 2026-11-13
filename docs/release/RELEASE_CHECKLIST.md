@@ -28,8 +28,8 @@
 
 ## Still open (owner)
 
-1. **onn:** the over-the-air update from beta.1 to 2.0.1 worked (owner, 2026-11-12). Install the personal build with adb to bring Sports back.
-2. **Personal feed:** add a `-Personal` switch to `D:\ChannelsPlus-Updates\deploy.ps1` that writes `public/personal/version.json`, so personal builds update themselves. Until then their update check fails quietly (404).
+1. **onn:** done. The over-the-air update from beta.1 to 2.0.1 worked (owner), then the personal build was installed with adb (owner's one-time permission). Remaining: confirm Sports is back and About > Check for updates says "up to date".
+2. **Personal feed:** done. `deploy.ps1 -Personal` writes `public/personal/version.json`; it serves 202 / 2.0.1-personal with `ChannelsPlus-2.0.1-personal.apk`, SHA-256 checked after download.
 3. **Faster first setup:** a safer version of the shorter waits (only where the next step waits for one specific screen change) if first-time setup speed matters.
 
 ## Not to do
