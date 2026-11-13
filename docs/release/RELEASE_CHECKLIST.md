@@ -1,4 +1,6 @@
-# Release checklist: 2.0.1
+# Release checklist: 2.0.1, 2.0.2
+
+**2.0.2** (versionCode 203) was released on 2026-11-12 on the owner's "push an ota for the personal and public builds as 2.0.2": a layout fix for clipping with a larger system text size. All gates below were re-run for 645c308 (105 tests, lint, signature, public dex without Sports, history secrets scan, Codex APPROVE). Public and personal feeds both serve 203, verified after download; tag `v2.0.2` and GitHub release with the public APK. Details in TEST_RESULTS.md.
 
 2.0.1 (versionCode 202) was released on 2026-11-12 on the owner's "push the update". 2.0.0-rc.1 (201) was never deployed; 2.0.1 replaces it and goes straight to beta.1 devices.
 

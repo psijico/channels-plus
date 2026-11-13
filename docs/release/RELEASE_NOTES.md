@@ -1,12 +1,19 @@
-# Channels+ for Stremio 2.0.1
+# Channels+ for Stremio 2.0.2
 
-Faster Home screen setup and quicker publishing, plus the fixes and hardening from 2.0.0-rc.1. If you have 2.0.0-beta.1 or 1.0.5, the app offers this version as an update by itself.
+Fits the screen with a larger system text size, on top of 2.0.1's faster Home screen setup and the fixes and hardening from 2.0.0-rc.1. If you have 2.0.1, 2.0.0-beta.1 or 1.0.5, the app offers this version as an update by itself.
 
 ## Install
 
-Download `ChannelsPlus-2.0.1.apk` from the release page and check its SHA-256 below. Installing with `adb install` is recommended: on Android 13 and newer it keeps Home screen setup available (see Known issues). Downloader works too. It installs over beta.1 and over 1.x (same signing key), keeping beta.1's settings. 1.x settings aren't carried over.
+Download `ChannelsPlus-2.0.2.apk` from the release page and check its SHA-256 below. Installing with `adb install` is recommended: on Android 13 and newer it keeps Home screen setup available (see Known issues). Downloader works too. It installs over beta.1 and over 1.x (same signing key), keeping beta.1's settings. 1.x settings aren't carried over.
 
 **Needs:** Android TV or Google TV with Android 8.0 or newer, Stremio, and a free TMDB API key. Projectivy Launcher is recommended. An MDBList key is optional.
+
+## New in 2.0.2
+
+- **No more cut-off lists.** Lists used to stop along a hard line near the top and bottom of the screen. They now scroll out at the screen edge, and the menu fades out where there is more to scroll.
+- **The Channels+ name stays put** at the top of the menu instead of scrolling away.
+- **Larger text sizes fit.** With a large text size (Settings > Display > Text size), the welcome screen scrolls instead of being cut off, Add rows tiles grow to fit two lines of title, and descriptions get up to five lines.
+- **The Set up from phone window fits** inside the screen.
 
 ## New in 2.0.1
 
@@ -42,4 +49,4 @@ Download `ChannelsPlus-2.0.1.apk` from the release page and check its SHA-256 be
 
 ## Checksum
 
-SHA-256 of `ChannelsPlus-2.0.1.apk`: `53c15646aeb61de72fdd707ac1f791b9d730b753aae6261374061bb368ea2f35`
+SHA-256 of `ChannelsPlus-2.0.2.apk`: `c2cee7c930361e3a2eef14b52383fb47e8e45479f0bdebf662215932d1d51431`
