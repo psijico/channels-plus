@@ -32,8 +32,8 @@ android {
         applicationId = "com.stremiochannelsplus.tv"
         minSdk = 26
         targetSdk = 37
-        versionCode = 201
-        versionName = "2.0.0-rc.1"
+        versionCode = 202
+        versionName = "2.0.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("boolean", "PERSONAL", personal.toString())
         if (personal) versionNameSuffix = "-personal"

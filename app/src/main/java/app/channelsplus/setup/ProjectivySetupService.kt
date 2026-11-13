@@ -43,10 +43,23 @@ class ProjectivySetupService : AccessibilityService() {
         if (rows.isEmpty() || !running.compareAndSet(false, true)) return
         Thread {
             try {
-                turnOnRows(rows)
+                val memory = SetupMemory(this)
+                var plan = memory.plan(rows)
+                // Remembered rows that can't be found mean Projectivy lost its settings, so start over.
+                if (plan.turnOn.size < rows.size && !rememberedRowsShown(rows.first { it !in plan.turnOn })) {
+                    Log.i(TAG, "Remembered rows are not on the home screen; setting up every row")
+                    memory.forget()
+                    plan = memory.plan(rows)
+                }
+                Log.i(TAG, "Home screen setup plan: turn on ${plan.turnOn.size} of ${rows.size}, arrange from ${plan.arrangeFrom}")
+                turnOnRows(rows, plan.turnOn, memory)
                 val placementFailures = mutableListOf<String>()
                 if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
-                    placementFailures += moveRows(rows)
+                    // Only the rows already in place stay remembered while others move, in case setup stops.
+                    memory.rememberOrder(rows.take(plan.arrangeFrom))
+                    placementFailures += moveRows(rows, plan.arrangeFrom)
+                    val placed = rows.takeWhile { it !in placementFailures }
+                    memory.rememberOrder(placed)
                 }
                 Log.i(TAG, "Home screen setup finished: rows=${rows.size}")
                 mainHandler.post {
@@ -99,10 +112,24 @@ class ProjectivySetupService : AccessibilityService() {
         overlay = null
     }
 
-    private fun turnOnRows(rows: List<String>) {
+    /** True when [row], which an earlier run set up, shows on the Projectivy home screen. */
+    private fun rememberedRowsShown(row: String): Boolean = try {
+        goHome()
+        enterRail()
+        focusHeader(row).also { found ->
+            if (!found) Log.i(TAG, "Looked for $row; rows on screen: ${names().joinToString(" | ")}; focused: ${focusedName()}")
+        }
+    } catch (error: SetupStopped) {
+        Log.i(TAG, "Could not look for $row: ${error.message}")
+        false
+    }
+
+    private fun turnOnRows(rows: List<String>, turnOn: List<String>, memory: SetupMemory) {
+        rows.filter { it !in turnOn }.forEach { advance("$it is already on") }
+        if (turnOn.isEmpty()) return
         openChannelSettings()
         val appName = applicationInfo.loadLabel(packageManager).toString()
-        rows.forEach { row ->
+        turnOn.forEach { row ->
             openRowSettings(appName, row)
             val visible = await("the Visible switch") { clickableParent(titleNode(it, "Visible")) }
             if (!isSwitchOn(visible)) {
@@ -110,6 +137,7 @@ class ProjectivySetupService : AccessibilityService() {
                 await("$row to turn on") { root -> clickableParent(titleNode(root, "Visible"))?.takeIf(::isSwitchOn) }
             }
             press(GLOBAL_ACTION_BACK)
+            memory.rememberTurnedOn(listOf(row))
             Log.i(TAG, "Projectivy row enabled: $row")
             advance("Turned on $row")
         }
@@ -120,7 +148,8 @@ class ProjectivySetupService : AccessibilityService() {
             try {
                 showRowSettings(appName, row)
                 return
-            } catch (_: SetupStopped) {
+            } catch (error: SetupStopped) {
+                Log.i(TAG, "Retrying $row from the home screen: ${error.message}")
                 // Newly published rows become visible after Projectivy returns to its home screen.
                 goHome()
                 openChannelSettings()
@@ -151,12 +180,14 @@ class ProjectivySetupService : AccessibilityService() {
         SystemClock.sleep(HOME_SETTLE_MS)
     }
 
-    private fun moveRows(rows: List<String>): List<String> {
+    private fun moveRows(rows: List<String>, arrangeFrom: Int): List<String> {
+        rows.take(arrangeFrom).forEach { advance("$it is already in place") }
+        if (arrangeFrom >= rows.size) return emptyList()
         goHome()
         enterRail()
         val hasContinueWatching = focusHeader(ProjectivyRowOrder.CONTINUE_WATCHING)
         val failures = mutableListOf<String>()
-        ProjectivyRowOrder.placements(rows, hasContinueWatching).forEach { (row, anchor) ->
+        ProjectivyRowOrder.placements(rows, hasContinueWatching).drop(arrangeFrom).forEach { (row, anchor) ->
             try {
                 placeRow(row, anchor)
                 advance("Arranged $row")
@@ -222,8 +253,8 @@ class ProjectivySetupService : AccessibilityService() {
         click(await("the row reorder control") { it.findAccessibilityNodeInfosByViewId(HEADER_REORDER).firstOrNull() })
         try {
             var unchanged = 0
+            var before = settledNames()
             repeat(MAX_MOVES) {
-                val before = settledNames()
                 val move = ProjectivyRowOrder.nextMove(before, row, anchor)
                 Log.i(TAG, "Projectivy row order headers before move: ${before.joinToString(" | ")}; move=$move")
                 when (move) {
@@ -249,6 +280,8 @@ class ProjectivySetupService : AccessibilityService() {
                     if (anchor == null) return
                     throw SetupStopped("$row stopped moving")
                 }
+                // The settled order after this move is the order before the next one.
+                before = after
             }
             throw SetupStopped("$row did not reach its place")
         } finally {
@@ -278,6 +311,8 @@ class ProjectivySetupService : AccessibilityService() {
             projectivyRoot()?.let(find)?.let { return it }
             SystemClock.sleep(POLL_MS)
         }
+        // Projectivy's own labels only, to see which screen it was on instead.
+        Log.i(TAG, "Waiting for $label; on screen: ${screen().take(300)}")
         throw SetupStopped("Timed out waiting for $label")
     }
 
@@ -303,6 +338,17 @@ class ProjectivySetupService : AccessibilityService() {
         if (projectivyRoot() == null) throw SetupStopped("Another app opened during setup")
         if (!performGlobalAction(action)) throw SetupStopped("Android rejected a navigation action")
         SystemClock.sleep(STEP_MS)
+    }
+
+    /** Projectivy's own labels on screen: its heading, settings and switches, rows and focus. */
+    private fun screen(): String {
+        val root = projectivyRoot() ?: return ""
+        val titles = root.findAccessibilityNodeInfosByViewId(TITLE).joinToString("|") { it.text?.toString().orEmpty() }
+        val switches = root.findAccessibilityNodeInfosByViewId(SWITCH).joinToString("") { if (it.isChecked) "1" else "0" }
+        val focused = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)?.let { node ->
+            Rect().also(node::getBoundsInScreen).toShortString() + node.contentDescription
+        }
+        return listOf(heading(root), titles, switches, names().joinToString("|"), focused).joinToString("#")
     }
 
     private fun headers(): List<Header> = projectivyRoot()
