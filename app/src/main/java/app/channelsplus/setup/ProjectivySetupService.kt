@@ -45,11 +45,22 @@ class ProjectivySetupService : AccessibilityService() {
             try {
                 val memory = SetupMemory(this)
                 var plan = memory.plan(rows)
-                // Remembered rows that can't be found mean Projectivy lost its settings, so start over.
-                if (plan.turnOn.size < rows.size && !rememberedRowsShown(rows.first { it !in plan.turnOn })) {
-                    Log.i(TAG, "Remembered rows are not on the home screen; setting up every row")
-                    memory.forget()
-                    plan = memory.plan(rows)
+                if (plan.turnOn.size < rows.size) {
+                    val row = rows.first { it !in plan.turnOn }
+                    when (checkRemembered(row, first = row == rows.first())) {
+                        // Projectivy lost its settings, so start over.
+                        Remembered.Missing -> {
+                            Log.i(TAG, "Remembered rows are not on the home screen; setting up every row")
+                            memory.forget()
+                            plan = memory.plan(rows)
+                        }
+                        // Rows were moved in Projectivy, so check every row's place.
+                        Remembered.OutOfPlace -> {
+                            Log.i(TAG, "$row is no longer at the top of the rows; arranging every row")
+                            plan = plan.copy(arrangeFrom = 0)
+                        }
+                        Remembered.Shown -> Unit
+                    }
                 }
                 Log.i(TAG, "Home screen setup plan: turn on ${plan.turnOn.size} of ${rows.size}, arrange from ${plan.arrangeFrom}")
                 turnOnRows(rows, plan.turnOn, memory)
@@ -112,16 +123,30 @@ class ProjectivySetupService : AccessibilityService() {
         overlay = null
     }
 
-    /** True when [row], which an earlier run set up, shows on the Projectivy home screen. */
-    private fun rememberedRowsShown(row: String): Boolean = try {
+    private enum class Remembered { Shown, OutOfPlace, Missing }
+
+    /**
+     * Whether [row], which an earlier run set up, still shows on the Projectivy home screen. The
+     * [first] row should also still sit right under Continue Watching, or at the top without it.
+     */
+    private fun checkRemembered(row: String, first: Boolean): Remembered = try {
         goHome()
         enterRail()
-        focusHeader(row).also { found ->
-            if (!found) Log.i(TAG, "Looked for $row; rows on screen: ${names().joinToString(" | ")}; focused: ${focusedName()}")
+        when {
+            !focusHeader(row) -> {
+                Log.i(TAG, "Looked for $row; rows on screen: ${names().joinToString(" | ")}; focused: ${focusedName()}")
+                Remembered.Missing
+            }
+            !first -> Remembered.Shown
+            else -> {
+                press(GLOBAL_ACTION_DPAD_UP)
+                val above = focusedName()
+                if (above == row || above == ProjectivyRowOrder.CONTINUE_WATCHING) Remembered.Shown else Remembered.OutOfPlace
+            }
         }
     } catch (error: SetupStopped) {
         Log.i(TAG, "Could not look for $row: ${error.message}")
-        false
+        Remembered.Missing
     }
 
     private fun turnOnRows(rows: List<String>, turnOn: List<String>, memory: SetupMemory) {
