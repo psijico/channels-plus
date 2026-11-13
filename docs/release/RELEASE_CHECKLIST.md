@@ -1,33 +1,39 @@
-# Release checklist: 2.0.0-rc.1
+# Release checklist: 2.0.1
+
+2.0.1 (versionCode 202) was released on 2026-11-12 on the owner's "push the update". 2.0.0-rc.1 (201) was never deployed; 2.0.1 replaces it and goes straight to beta.1 devices.
 
 ## Gates
 
 | Gate | Status |
 |---|---|
 | No unresolved CRITICAL vulnerabilities | PASS (none found) |
-| No unresolved HIGH defects in core functionality | PASS (R1 fixed; R2 is Android's restriction, mitigated by the in-app hint, docs and a manual path) |
-| Clean release build | PASS |
-| Automated tests | PASS (89/89 in both build flavors of the flag) |
+| No unresolved HIGH defects in core functionality | PASS (R1 fixed; R2 is Android's restriction, mitigated by the in-app hint, docs and the manual path) |
+| Clean release build from `main` | PASS (`clean testDebugUnitTest assembleRelease`) |
+| Automated tests | PASS (105/105) |
 | APK signature and integrity | PASS (v2 signature, 1.x certificate, SHA-256 recorded) |
-| Permissions and exported components audited | PASS |
-| Installation, onboarding, channel publishing | PASS on the emulator |
-| Stremio launching | PARTIAL: search fallback verified on the emulator for rc.1; detail links unchanged since beta.1 |
+| Public APK has no Sports client | PASS (dex scan, no `highfly`) |
+| Permissions and exported components audited | PASS (unchanged since rc.1) |
+| Installation, onboarding, publishing, Home screen setup | PASS on the emulator (TEST_RESULTS.md) |
+| Stremio launching | PARTIAL: search fallback verified; detail links unchanged since beta.1 |
 | Untested device behavior documented | PASS (TEST_RESULTS.md, "Not verified") |
 | Release notes and known issues | PASS (RELEASE_NOTES.md, README, CHANGELOG) |
-| Codex review of every fix commit | PASS (round 1: 6 approved, 1 changes requested and addressed; round 2: 5 approved) |
+| Codex review of every fix commit | PASS (rounds 1-3b; round 3 change request fixed in 036e60b) |
 
-## Owner steps before publishing (need explicit approval)
+## Done
 
-1. **Test** the fresh rc.1 on the emulator (installed and waiting on the welcome screen).
-2. **Personal build first.** Build with `-Pchannelsplus.personal=true` (versionName `2.0.0-rc.1-personal`, same versionCode 201) and publish it to `/version.json` while only the owner's devices are on beta.1, so the onn moves to the personal feed. Or sideload it on the onn directly.
-3. **Deploy script:** add a `-Personal` switch to `D:\ChannelsPlus-Updates\deploy.ps1` that writes `public/personal/version.json`. APKs stay under `/releases/` with unique names (`ChannelsPlus-2.0.0-rc.1-personal.apk`).
-4. **Public build** to `/version.json`: `ChannelsPlus-2.0.0-rc.1.apk`, versionCode 201, SHA-256 above. Then check the live `version.json` and the APK's SHA-256.
-5. **onn:** confirm the over-the-air update and that Sports is still there on the personal build.
-6. **GitHub:** merge `fix/rc` into `main`, secrets scan, push `main`, tag `v2.0.0-rc.1`, create a pre-release with the APK, its checksum and RELEASE_NOTES.md.
-7. **Later, 2.0.0 final:** after the RC has run on the onn, bump to versionCode 202 / `2.0.0` with no code changes, and repeat 4 and 6.
+1. `fix/rc` fast-forwarded into `main` (4b547b5); `main` pushed to the private repo after a clean secrets scan of the whole history.
+2. Public build deployed to the update Worker: live `version.json` reports 202 / 2.0.1, and the downloaded APK's SHA-256 matches.
+3. Tag `v2.0.1` and a GitHub release (not a pre-release) with the APK, its checksum and these notes.
+4. Personal build `ChannelsPlus-2.0.1-personal.apk` (versionName `2.0.1-personal`, same versionCode and key) left in the local `release` folder for a one-time adb install on the onn. Not uploaded anywhere.
+
+## Still open (owner)
+
+1. **onn:** watch the over-the-air update from beta.1 to 2.0.1, then install the personal build with adb to bring Sports back.
+2. **Personal feed:** add a `-Personal` switch to `D:\ChannelsPlus-Updates\deploy.ps1` that writes `public/personal/version.json`, so personal builds update themselves. Until then their update check fails quietly (404).
+3. **Faster first setup:** a safer version of the shorter waits (only where the next step waits for one specific screen change) if first-time setup speed matters.
 
 ## Not to do
 
 - Don't reuse an APK file name under `/releases/` (cached as immutable for a year).
 - Don't push to `tedbigham/StremioChannels`.
-- Don't publish a debug build.
+- Don't publish a debug build or the personal build to the public feed.

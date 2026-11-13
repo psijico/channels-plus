@@ -1,38 +1,40 @@
-# Channels+ for Stremio 2.0.0-rc.1
+# Channels+ for Stremio 2.0.1
 
-Release candidate for 2.0.0. This build fixes and hardens beta.1; it adds no new features.
+Faster Home screen setup and quicker publishing, plus the fixes and hardening from 2.0.0-rc.1. If you have 2.0.0-beta.1 or 1.0.5, the app offers this version as an update by itself.
 
 ## Install
 
-Download `ChannelsPlus-2.0.0-rc.1.apk` and check its SHA-256 against the one on the release page. Install it with Downloader or `adb install`. It installs over beta.1 and over 1.x (same signing key), keeping beta.1's settings. 1.x settings aren't carried over.
-
-If you have 1.0.5 or beta.1, it will be offered as an update by the app itself once it's published to the update server.
+Download `ChannelsPlus-2.0.1.apk` from the release page and check its SHA-256 below. Installing with `adb install` is recommended: on Android 13 and newer it keeps Home screen setup available (see Known issues). Downloader works too. It installs over beta.1 and over 1.x (same signing key), keeping beta.1's settings. 1.x settings aren't carried over.
 
 **Needs:** Android TV or Google TV with Android 8.0 or newer, Stremio, and a free TMDB API key. Projectivy Launcher is recommended. An MDBList key is optional.
 
-## What's fixed
+## New in 2.0.1
+
+- **Home screen setup only does what's needed.** It remembers the rows it has turned on and arranged in Projectivy, so Update now only sets up rows that are new, re-added or out of place. With nothing new it finishes in about a minute instead of many minutes.
+- **Rows changed in Projectivy are put back.** Before skipping, setup walks your rows on the Projectivy home screen. Rows that were hidden or moved there are turned back on and put back in order. If Projectivy lost its settings, every row is set up again.
+- **Add to home screen shows its progress** ("Adding rows… 3 of 17") while rows publish. Pressing it again while it runs does nothing.
+- **Faster first publish.** Title details for cards (logos, genres, runtimes) are fetched four at a time.
+- **A manual path.** While Home screen setup is off, its screen lists the steps to turn the rows on yourself in Projectivy, with your rows in home screen order.
+
+## Fixed since beta.1
 
 - A broken reply from TMDB no longer empties a row. The row keeps its cards until the next refresh.
-- A saved key that can't be read anymore now asks to be entered again instead of showing as saved.
+- A saved key that can't be read anymore asks to be entered again instead of showing as saved.
 - A background update that Android couldn't start is retried.
 - The Add rows grid no longer jitters when moving left and right.
 
 ## Security
 
-- Phone setup counts wrong codes per device, so another device on your network can't cut your phone off.
-- Replies from TMDB and MDBList are size-limited.
+- Phone setup: wrong codes from other devices on your network can't end your phone's setup.
+- Replies from TMDB and MDBList are size-limited. Card art, search posters and service logos only load from TMDB's image server, with download and image-size limits.
 - Card links are checked before Channels+ looks anything up with your TMDB key.
-
-## Changed
-
-- **Home screen setup** explains why its switch may turn itself back off on Android 13 and newer and what to do (see Known issues).
-- Live sports is no longer part of the public app.
 
 ## Known issues
 
-- **Home screen setup is blocked for apps installed with Downloader on Android 13+.** Android's Restricted settings turn the switch straight back off, and Google TV has no screen to allow it. It happens once per install, not on every update. Either turn rows on and order them yourself in Projectivy, or run this once from a computer with adb, then turn the switch on again:
+- **Home screen setup is blocked for apps installed with Downloader on Android 13+.** Android's Restricted settings turn the switch straight back off, and Google TV has no screen to allow it. It happens once per install, not on every update. Either turn rows on and order them yourself in Projectivy (Home screen setup shows how), or run this once from a computer with adb, then turn the switch on again:
   `adb shell appops set com.stremiochannelsplus.tv ACCESS_RESTRICTED_SETTINGS allow`
 - Rows are turned on but not reordered on Android 12 and older.
+- A first setup of many rows still takes several minutes: each row is moved one remote press at a time, and Projectivy has no faster way.
 - The setup progress screen doesn't block the remote; pressing buttons while it works may interrupt it.
 - Projectivy keeps a row's first logo; remove and re-add the row to change it.
 - Phone setup's page loads over plain HTTP on your network (keys are encrypted on the phone). On a network you don't trust, type keys on the TV.
@@ -40,4 +42,4 @@ If you have 1.0.5 or beta.1, it will be offered as an update by the app itself o
 
 ## Checksum
 
-SHA-256 of `ChannelsPlus-2.0.0-rc.1.apk`: `187701bf5b1795bee2ea3edc9ec1bba18c1af005774066ea2b34359a72e37d42`
+SHA-256 of `ChannelsPlus-2.0.1.apk`: `53c15646aeb61de72fdd707ac1f791b9d730b753aae6261374061bb368ea2f35`
