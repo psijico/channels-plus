@@ -94,7 +94,8 @@ private fun SearchScreen() {
 
     Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxSize()) {
         Column(
-            modifier = Modifier.fillMaxSize().padding(horizontal = 48.dp, vertical = 32.dp),
+            // No bottom padding: the results scroll out at the screen edge instead of being cut off above it.
+            modifier = Modifier.fillMaxSize().padding(start = 48.dp, end = 48.dp, top = 32.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Text("Search movies and shows", style = MaterialTheme.typography.headlineLarge)
@@ -109,7 +110,7 @@ private fun SearchScreen() {
             if (results.isNotEmpty()) {
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(6),
-                    contentPadding = PaddingValues(bottom = 32.dp),
+                    contentPadding = PaddingValues(bottom = 64.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier.weight(1f),

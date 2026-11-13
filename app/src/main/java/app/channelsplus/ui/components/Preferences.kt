@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -27,9 +28,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -46,6 +52,28 @@ fun groupShape(index: Int, count: Int): Shape {
 }
 
 val GroupGap: Dp = 3.dp
+
+/**
+ * 48dp x 27dp keeps everything inside a TV's title-safe area. Screens pad only the sides with it;
+ * lists take the top and bottom as content padding, so they scroll out at the screen edge
+ * instead of being cut off 27dp short of it.
+ */
+val SafeHorizontal: Dp = 48.dp
+val SafeVertical: Dp = 27.dp
+
+/** Fades a list out at an edge it can still scroll past, instead of slicing the items there with a hard line. */
+fun Modifier.fadingEdges(state: LazyListState, edge: Dp = 32.dp): Modifier = this
+    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+    .drawWithContent {
+        drawContent()
+        val fade = edge.toPx()
+        if (state.canScrollBackward) {
+            drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color.Black), startY = 0f, endY = fade), blendMode = BlendMode.DstIn)
+        }
+        if (state.canScrollForward) {
+            drawRect(Brush.verticalGradient(listOf(Color.Black, Color.Transparent), startY = size.height - fade, endY = size.height), blendMode = BlendMode.DstIn)
+        }
+    }
 
 @Composable
 fun SectionLabel(text: String, modifier: Modifier = Modifier) {
@@ -117,7 +145,8 @@ fun PreferenceItem(
                         summary,
                         style = MaterialTheme.typography.bodyMedium,
                         color = LocalContentColor.current.copy(alpha = 0.72f),
-                        maxLines = 3,
+                        // Enough for the longest instructions at the largest system text size.
+                        maxLines = 5,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }

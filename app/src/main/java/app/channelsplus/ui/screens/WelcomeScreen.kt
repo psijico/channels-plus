@@ -2,6 +2,7 @@ package app.channelsplus.ui.screens
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -15,7 +16,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccessibilityNew
 import androidx.compose.material.icons.rounded.AddCircle
@@ -44,6 +47,8 @@ import app.channelsplus.R
 import app.channelsplus.ui.components.GroupGap
 import app.channelsplus.ui.components.IconBadge
 import app.channelsplus.ui.components.PreferenceItem
+import app.channelsplus.ui.components.SafeHorizontal
+import app.channelsplus.ui.components.SafeVertical
 import app.channelsplus.ui.components.SectionLabel
 import app.channelsplus.ui.components.groupShape
 
@@ -71,37 +76,43 @@ fun WelcomeScreen(
     val setupFirst = projectivyInstalled && !serviceEnabled
     LaunchedEffect(Unit) { runCatching { firstAction.requestFocus() } }
 
-    Row(Modifier.fillMaxSize().padding(horizontal = 48.dp, vertical = 27.dp)) {
-        Column(Modifier.width(380.dp).fillMaxHeight(), verticalArrangement = Arrangement.Center) {
-            Image(
-                painter = painterResource(R.drawable.ic_launcher_user_foreground),
-                contentDescription = null,
-                modifier = Modifier.size(80.dp).clip(RoundedCornerShape(24.dp)),
-            )
-            Spacer(Modifier.height(20.dp))
-            Text("Welcome to Channels+", style = MaterialTheme.typography.headlineLarge)
-            Text("for Stremio", style = MaterialTheme.typography.titleLarge, color = colors.onSurfaceVariant)
-            Spacer(Modifier.height(20.dp))
-            Text(
-                "Channels+ adds rows of ${Features.rowKinds} to your TV's home screen. Pick a card and it opens in Stremio.",
-                style = MaterialTheme.typography.bodyLarge,
-                color = colors.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(28.dp))
-            // Here rather than under the steps, so the whole screen fits without scrolling.
-            PreferenceItem(
-                title = "Get started",
-                summary = if (setupFirst) "You can turn on Home screen setup later in Channels+." else null,
-                selected = true,
-                leading = { IconBadge(Icons.Rounded.PlayArrow, colors.primary) },
-                onClick = onDone,
-                modifier = if (setupFirst) Modifier else Modifier.focusRequester(firstAction),
-            )
+    Row(Modifier.fillMaxSize().padding(horizontal = SafeHorizontal)) {
+        // Centered while it fits; with a large system text size it scrolls instead of being cut off.
+        BoxWithConstraints(Modifier.width(380.dp).fillMaxHeight()) {
+            Column(
+                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = maxHeight).padding(vertical = SafeVertical),
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Image(
+                    painter = painterResource(R.drawable.ic_launcher_user_foreground),
+                    contentDescription = null,
+                    modifier = Modifier.size(80.dp).clip(RoundedCornerShape(24.dp)),
+                )
+                Spacer(Modifier.height(20.dp))
+                Text("Welcome to Channels+", style = MaterialTheme.typography.headlineLarge)
+                Text("for Stremio", style = MaterialTheme.typography.titleLarge, color = colors.onSurfaceVariant)
+                Spacer(Modifier.height(20.dp))
+                Text(
+                    "Channels+ adds rows of ${Features.rowKinds} to your TV's home screen. Pick a card and it opens in Stremio.",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = colors.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(28.dp))
+                // Here rather than under the steps, so the whole screen fits without scrolling at the default text size.
+                PreferenceItem(
+                    title = "Get started",
+                    summary = if (setupFirst) "You can turn on Home screen setup later in Channels+." else null,
+                    selected = true,
+                    leading = { IconBadge(Icons.Rounded.PlayArrow, colors.primary) },
+                    onClick = onDone,
+                    modifier = if (setupFirst) Modifier else Modifier.focusRequester(firstAction),
+                )
+            }
         }
         Spacer(Modifier.width(36.dp))
         LazyColumn(
             modifier = Modifier.weight(1f).fillMaxHeight(),
-            contentPadding = PaddingValues(vertical = 8.dp, horizontal = 8.dp),
+            contentPadding = PaddingValues(vertical = SafeVertical + 8.dp, horizontal = 8.dp),
             verticalArrangement = Arrangement.spacedBy(GroupGap, Alignment.CenterVertically),
         ) {
             steps.forEachIndexed { index, step ->

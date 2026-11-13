@@ -32,9 +32,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import app.channelsplus.catalog.Catalog
@@ -42,6 +45,7 @@ import app.channelsplus.catalog.RowDefinition
 import app.channelsplus.catalog.RowGroup
 import app.channelsplus.setup.SetupRowSelection
 import app.channelsplus.ui.RowArt
+import app.channelsplus.ui.components.SafeVertical
 import app.channelsplus.ui.components.SectionLabel
 import app.channelsplus.ui.tileColor
 
@@ -63,10 +67,11 @@ internal fun AddRowsPane(
     onAddToHomeScreen: () -> Unit,
 ) {
     val order = remember(pickedIds) { pickedIds.withIndex().associate { (index, id) -> id to index + 1 } }
+    val tileHeight = rememberTileHeight()
     LazyVerticalGrid(
         columns = GridCells.Fixed(3),
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(top = 16.dp, bottom = 48.dp, end = 8.dp),
+        contentPadding = PaddingValues(top = SafeVertical + 16.dp, bottom = SafeVertical + 48.dp, end = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -88,7 +93,7 @@ internal fun AddRowsPane(
                 SectionLabel(if (group == RowGroup.Tools) "Search" else group.title)
             }
             items(groupRows, key = { it.id }) { row ->
-                RowTile(row = row, order = order[row.id], onClick = { onToggle(row.id) })
+                RowTile(row = row, order = order[row.id], tileHeight = tileHeight, onClick = { onToggle(row.id) })
             }
         }
         item(span = { GridItemSpan(maxLineSpan) }) {
@@ -103,8 +108,23 @@ internal fun AddRowsPane(
     }
 }
 
+/**
+ * Room for the art and two lines of title at the viewer's system text size, so every tile keeps the
+ * same height. Measured rather than computed: Android scales large text sizes non-linearly.
+ */
 @Composable
-private fun RowTile(row: RowDefinition, order: Int?, onClick: () -> Unit) {
+private fun rememberTileHeight(): Dp {
+    val style = MaterialTheme.typography.titleSmall
+    val density = LocalDensity.current
+    val measurer = rememberTextMeasurer()
+    return remember(style, density) {
+        val twoLines = with(density) { measurer.measure("1\n2", style).size.height.toDp() }
+        maxOf(136.dp, 12.dp + 52.dp + 10.dp + twoLines + 12.dp)
+    }
+}
+
+@Composable
+private fun RowTile(row: RowDefinition, order: Int?, tileHeight: Dp, onClick: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
     val scale by animateFloatAsState(if (focused) 1.06f else 1f, label = "scale")
@@ -117,7 +137,7 @@ private fun RowTile(row: RowDefinition, order: Int?, onClick: () -> Unit) {
     Box(
         Modifier
             .fillMaxWidth()
-            .height(136.dp)
+            .height(tileHeight)
             .clickable(
                 interactionSource = interaction,
                 indication = null,

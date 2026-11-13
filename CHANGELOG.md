@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.0.2 (versionCode 203)
+
+Fits the screen with a larger system text size. Builds on 2.0.1.
+
+**Fixes**
+- Lists no longer get cut off along a hard line near the top and bottom of the screen. They scroll out at the screen edge, and the menu fades out where there is more to scroll.
+- The Channels+ name and logo stay at the top of the menu instead of scrolling away when the menu is taller than the screen.
+- With a large text size (Settings > Display > Text size), the welcome screen scrolls instead of being cut off, Add rows tiles grow to fit two lines of title, and descriptions get up to five lines.
+- The Set up from phone window fits inside the screen.
+
 ## 2.0.1 (versionCode 202)
 
 Faster Home screen setup and quicker publishing. Builds on 2.0.0-rc.1.

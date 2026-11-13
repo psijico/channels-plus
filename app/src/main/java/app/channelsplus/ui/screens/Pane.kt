@@ -14,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import app.channelsplus.ui.components.GroupGap
+import app.channelsplus.ui.components.SafeVertical
 
 /** A detail pane: a large title like a collapsed app bar, then a scrolling list. */
 @Composable
@@ -21,7 +22,7 @@ fun Pane(title: String, subtitle: String? = null, state: LazyListState = remembe
     LazyColumn(
         state = state,
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(top = 16.dp, bottom = 48.dp, end = 8.dp),
+        contentPadding = PaddingValues(top = SafeVertical + 16.dp, bottom = SafeVertical + 48.dp, end = 8.dp),
         verticalArrangement = Arrangement.spacedBy(GroupGap),
     ) {
         item {

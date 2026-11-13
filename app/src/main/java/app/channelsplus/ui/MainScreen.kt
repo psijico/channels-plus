@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AddCircle
@@ -50,6 +51,9 @@ import app.channelsplus.R
 import app.channelsplus.ui.components.GroupGap
 import app.channelsplus.ui.components.IconBadge
 import app.channelsplus.ui.components.PreferenceItem
+import app.channelsplus.ui.components.SafeHorizontal
+import app.channelsplus.ui.components.SafeVertical
+import app.channelsplus.ui.components.fadingEdges
 import app.channelsplus.ui.components.groupShape
 import app.channelsplus.ui.screens.AboutPane
 import app.channelsplus.ui.screens.AddRowsPane
@@ -132,8 +136,7 @@ fun MainScreen(viewModel: MainViewModel) {
     }
 
     Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxSize()) {
-        // 48dp x 27dp keeps everything inside a TV's title-safe area.
-        Row(Modifier.fillMaxSize().padding(horizontal = 48.dp, vertical = 27.dp)) {
+        Row(Modifier.fillMaxSize().padding(horizontal = SafeHorizontal)) {
             NavigationPane(
                 current = section,
                 projectivyInstalled = projectivyInstalled,
@@ -141,9 +144,10 @@ fun MainScreen(viewModel: MainViewModel) {
                     if (it != section) openRowId = null
                     section = it
                 },
-                modifier = Modifier.width(360.dp).fillMaxHeight(),
+                // 360dp of menu plus 8dp on each side for the focused item to grow into.
+                modifier = Modifier.width(376.dp).fillMaxHeight(),
             )
-            Spacer(Modifier.width(36.dp))
+            Spacer(Modifier.width(20.dp))
             Box(Modifier.weight(1f).fillMaxHeight()) {
                 val currentRows = rows
                 CompositionLocalProvider(LocalServiceLogos provides logos) {
@@ -214,26 +218,43 @@ private fun NavigationPane(
     modifier: Modifier = Modifier,
 ) {
     val sections = SetupRowSelection.visibleSections(Section.entries, Section.Setup, projectivyInstalled)
-    LazyColumn(
-        // Coming back with Left lands on the open section, not whichever item happens to be nearest.
-        modifier = modifier.focusRestorer(),
-        contentPadding = PaddingValues(vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(GroupGap),
-    ) {
-        item {
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 8.dp, top = 8.dp, bottom = 28.dp)) {
-                Image(
-                    painter = painterResource(R.drawable.ic_launcher_user_foreground),
-                    contentDescription = null,
-                    modifier = Modifier.size(52.dp).clip(RoundedCornerShape(16.dp)),
-                )
-                Spacer(Modifier.width(16.dp))
-                Column {
-                    Text("Channels+", style = MaterialTheme.typography.headlineMedium)
-                    Text("for Stremio", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
+    // The name stays put; only the sections scroll when a large system text size makes them taller than the screen.
+    Column(modifier) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(start = 16.dp, top = SafeVertical + 16.dp, bottom = 20.dp),
+        ) {
+            Image(
+                painter = painterResource(R.drawable.ic_launcher_user_foreground),
+                contentDescription = null,
+                modifier = Modifier.size(52.dp).clip(RoundedCornerShape(16.dp)),
+            )
+            Spacer(Modifier.width(16.dp))
+            Column {
+                Text("Channels+", style = MaterialTheme.typography.headlineMedium)
+                Text("for Stremio", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
+        NavigationList(sections, current, onSelect, Modifier.weight(1f))
+    }
+}
+
+@Composable
+private fun NavigationList(
+    sections: List<Section>,
+    current: Section,
+    onSelect: (Section) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val state = rememberLazyListState()
+    LazyColumn(
+        state = state,
+        // Coming back with Left lands on the open section, not whichever item happens to be nearest.
+        modifier = modifier.fadingEdges(state).focusRestorer(),
+        // The fade draws into an offscreen layer, which clips; the side padding keeps the focused item's growth inside it.
+        contentPadding = PaddingValues(start = 8.dp, end = 8.dp, top = 8.dp, bottom = SafeVertical + 8.dp),
+        verticalArrangement = Arrangement.spacedBy(GroupGap),
+    ) {
         itemsIndexed(sections) { index, entry ->
             PreferenceItem(
                 title = entry.title,

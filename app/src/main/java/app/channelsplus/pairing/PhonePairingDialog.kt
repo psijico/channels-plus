@@ -9,7 +9,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
@@ -24,6 +26,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import app.channelsplus.ui.components.SafeVertical
 
 data class PairingPresentation(val qrCode: Bitmap, val address: String)
 
@@ -37,9 +40,13 @@ fun PhonePairingDialog(pairing: PairingPresentation, onDismiss: () -> Unit) {
             shape = RoundedCornerShape(28.dp),
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
             tonalElevation = 6.dp,
-            modifier = Modifier.width(1_040.dp),
+            // The width of the title-safe area on a 960dp-wide TV screen.
+            modifier = Modifier.width(864.dp).padding(vertical = SafeVertical),
         ) {
-            Column(Modifier.padding(28.dp), verticalArrangement = Arrangement.spacedBy(22.dp)) {
+            Column(
+                Modifier.verticalScroll(rememberScrollState()).padding(28.dp),
+                verticalArrangement = Arrangement.spacedBy(22.dp),
+            ) {
                 Text("Set up from phone", style = MaterialTheme.typography.headlineMedium)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
