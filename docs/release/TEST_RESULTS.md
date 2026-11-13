@@ -29,6 +29,7 @@ Released build: `main` at 4b547b5 (tag `v2.0.1`). Date: 2026-11-12. The rc.1 res
 | Update Worker `version.json` | PASS: versionCode 202, versionName 2.0.1, APK under `/releases/` |
 | APK download from the Worker | PASS: HTTP 200, 1,855,332 bytes, SHA-256 matches the manifest |
 | GitHub | `main` pushed, tag `v2.0.1`, release with the APK (not a pre-release) |
+| Over-the-air update beta.1 to 2.0.1 on the onn | PASS (reported by the owner, 2026-11-12) |
 
 ## Emulator (emulator-5554, Android TV 14 / API 34, Projectivy 4.73)
 
@@ -49,7 +50,6 @@ Signed release builds of 2.0.1 during development; the final code matches 036e60
 
 | Item | Why |
 |---|---|
-| Over-the-air update beta.1 to 2.0.1 on a real device | Deployed; the onn (beta.1) is the first real device to take it. Agents don't touch the onn |
 | Personal build on the onn and its own feed | Personal APK awaits a manual adb install; `/personal/version.json` isn't deployed |
 | A row moved or hidden in Projectivy below the first row | Covered by `SetupMemoryTest` reconcile tests; not reproduced on the emulator to avoid changing the owner's Projectivy setup again |
 | Manual Projectivy steps on screen | Shown while Home screen setup is off; not checked step by step on screen by an agent |

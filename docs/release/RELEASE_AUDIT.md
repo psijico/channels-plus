@@ -1,6 +1,6 @@
 # Release audit: Channels+ 2.0.1
 
-**Status: released 2026-11-12** on the owner's approval. The rc.1 audit recommended a CONDITIONAL GO; the owner accepted R2 and C2, tested on the emulator, and asked for 2.0.1 with faster Home screen setup. The over-the-air update and the onn remain UNVERIFIED until the onn updates.
+**Status: released 2026-11-12** on the owner's approval. The rc.1 audit recommended a CONDITIONAL GO; the owner accepted R2 and C2, tested on the emulator, and asked for 2.0.1 with faster Home screen setup. The over-the-air update from beta.1 to 2.0.1 worked on the owner's onn.
 
 ## Process
 
@@ -34,7 +34,6 @@ A first attempt to speed up setup let the service act as soon as Projectivy's sc
 
 ## Residual risks
 
-- The OTA from beta.1 to 2.0.1 hasn't been seen on a real device yet.
 - Behavior on Android 8-12 hardware is untested.
 - The setup service depends on Projectivy's settings and home screen layout; a Projectivy update could break automatic arrangement. Publishing doesn't depend on it.
 - Setup memory trusts that what Projectivy shows matches what it remembers; it re-checks by walking the rows, but a Projectivy change that the walk can't see (for example a row's settings other than Visible) isn't detected.
